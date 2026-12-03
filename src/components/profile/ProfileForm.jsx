@@ -217,7 +217,7 @@ const ProfileForm = ({
                 ) : (
                   <>
                     <Ionicons name="shield-checkmark-outline" size={20} color={THEME.COLORS.textInverse} style={styles.btnIcon} />
-                    <Text style={styles.submitVerifBtnText}>VALIDER ET SOUMETTRE MON DOSSIER</Text>
+                    <Text style={styles.submitVerifBtnText} numberOfLines={1}>Soumettre</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   docBadge: { position: 'absolute', top: 6, right: 6, backgroundColor: THEME.COLORS.success, borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center' },
   rgpdInfoContainer: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginVertical: 10 },
   rgpdInfoText: { flex: 1, color: THEME.COLORS.textSecondary, fontSize: 12, lineHeight: 18, marginLeft: 12 },
-  submitVerifBtn: { flexDirection: 'row', backgroundColor: THEME.COLORS.primary, borderRadius: THEME.BORDERS.radius.pill, height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 10, ...THEME.SHADOWS.goldSoft },
+  submitVerifBtn: { flexDirection: 'row', backgroundColor: THEME.COLORS.primary, borderRadius: THEME.BORDERS.radius.pill, height: 50, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', marginTop: 10, ...THEME.SHADOWS.goldSoft },
   submitVerifBtnDisabled: { backgroundColor: THEME.COLORS.border, opacity: 0.5 },
   submitVerifBtnText: { color: THEME.COLORS.textInverse, fontSize: 13, fontWeight: 'bold', letterSpacing: 0.4 },
   btnIcon: { marginRight: 8 },
