@@ -96,11 +96,11 @@ const ProfileForm = ({
           <Text style={styles.sectionTitle}>Vérification Chauffeur & Véhicule</Text>
           {renderVerificationBanner()}
 
-          <Text style={styles.label}>Modèle du Véhicule (Marque, Couleur, etc.)</Text>
+          <Text style={styles.label}>Couleur du Véhicule</Text>
           <GlassInput
-            value={form.vehicleModel}
-            onChangeText={(txt) => setForm({ ...form, vehicleModel: txt })}
-            placeholder="Ex : TVS King Rouge"
+            value={form.vehicleColor}
+            onChangeText={(txt) => setForm({ ...form, vehicleColor: txt })}
+            placeholder="Ex : Jaune, Rouge, Noir..."
             editable={!isLocked}
           />
 
@@ -112,7 +112,7 @@ const ProfileForm = ({
             editable={!isLocked}
           />
 
-          <Text style={styles.label}>Type de Tricycle</Text>
+          <Text style={styles.label}>Type de Véhicule</Text>
           <View style={styles.typeSelectorContainer}>
             <TouchableOpacity
               style={[styles.typeOption, form.vehicleType === 'tvs' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}

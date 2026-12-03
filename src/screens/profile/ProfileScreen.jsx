@@ -67,7 +67,7 @@ const ProfileScreen = ({ navigation }) => {
   const [form, setForm] = useState({
     name: currentUser?.name || '',
     phone: initialPhone,
-    vehicleModel: currentUser?.vehicle?.model || '',
+    vehicleColor: currentUser?.vehicle?.color || '',
     vehiclePlate: currentUser?.vehicle?.plate || '',
     vehicleType: currentUser?.vehicle?.type || 'tvs',
     idCardFront: null,
@@ -85,7 +85,7 @@ const ProfileScreen = ({ navigation }) => {
         ...prev,
         name: p.name || '',
         phone: localPhone,
-        vehicleModel: p.vehicle?.model || '',
+        vehicleColor: p.vehicle?.color || '',
         vehiclePlate: p.vehicle?.plate || '',
         vehicleType: p.vehicle?.type || prev.vehicleType || 'tvs',
       }));
@@ -168,8 +168,8 @@ const ProfileScreen = ({ navigation }) => {
     }
     const formData = new FormData();
     formData.append('vehicleType', form.vehicleType);
-    if (form.vehicleModel) formData.append('vehicleModel', form.vehicleModel.trim());
-    if (form.vehiclePlate) formData.append('vehiclePlate', form.vehiclePlate.trim());
+    if (form.vehicleColor?.trim()) formData.append('vehicleColor', form.vehicleColor.trim());
+    if (form.vehiclePlate?.trim()) formData.append('vehiclePlate', form.vehiclePlate.trim());
 
     const frontFilename = form.idCardFront.split('/').pop() || 'id_front.jpg';
     const frontMatch = /\.(\w+)$/.exec(frontFilename);
@@ -183,7 +183,13 @@ const ProfileScreen = ({ navigation }) => {
       await verifyIdentity(formData).unwrap();
       dispatch(updateUserInfo({
         verificationStatus: 'pending',
-        vehicle: { ...currentUser?.vehicle, type: form.vehicleType, model: form.vehicleModel?.trim() || '', plate: form.vehiclePlate?.trim() || '' },
+        vehicle: {
+          ...currentUser?.vehicle,
+          type: form.vehicleType,
+          model: form.vehicleType === 'apsonic' ? 'Apsonic' : 'TVS',
+          color: form.vehicleColor?.trim() || '',
+          plate: form.vehiclePlate?.trim() || '',
+        },
       }));
       refetch();
       dispatch(showSuccessToast({ title: 'Dossier soumis', message: 'Vos documents ont été envoyés pour validation avec succès.' }));
@@ -196,7 +202,12 @@ const ProfileScreen = ({ navigation }) => {
     try {
       const cleanPhone = `${COUNTRY_CODE}${form.phone.replace(/\s/g, '')}`;
       const payload = { name: form.name, phone: cleanPhone };
-      if (isDriver) payload.vehicle = { model: form.vehicleModel, plate: form.vehiclePlate };
+      if (isDriver) {
+        payload.vehicle = {
+          color: form.vehicleColor?.trim() || '',
+          plate: form.vehiclePlate?.trim() || '',
+        };
+      }
       const res = await updateProfile(payload).unwrap();
       dispatch(updateUserInfo(res.data));
       dispatch(showSuccessToast({ title: 'Profil à jour', message: 'Vos informations personnelles ont été enregistrées.' }));

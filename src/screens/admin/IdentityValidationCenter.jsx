@@ -54,7 +54,7 @@ const IdentityValidationCenter = ({ navigation }) => {
       await verifyDriver({ id: driverId, decision: 'approved' }).unwrap();
       dispatch(showSuccessToast({
         title: "Chauffeur Approuvé",
-        message: "L'identité et le tricycle du chauffeur ont été validés."
+        message: "L'identité et le véhicule du chauffeur ont été validés."
       }));
       setActiveDriver(null);
     } catch (e) {
@@ -123,7 +123,9 @@ const IdentityValidationCenter = ({ navigation }) => {
             <Text style={styles.driverNameText}>{item.name}</Text>
             <Text style={styles.phoneText}>Tél: {item.phone}</Text>
             <Text style={styles.emailText}>Email: {item.email || 'Non renseigné'}</Text>
-            <Text style={styles.vehicleText}>Véhicule: {item.vehicle?.model || 'Non défini'} - {item.vehicle?.plate || 'Non immatriculé'}</Text>
+            <Text style={styles.vehicleText}>
+              Véhicule : {[item.vehicle?.color || item.vehicle?.model, item.vehicle?.plate || 'Non immatriculé'].filter(Boolean).join(' - ')}
+            </Text>
           </View>
         </View>
 
