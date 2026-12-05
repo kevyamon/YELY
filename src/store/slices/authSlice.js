@@ -4,6 +4,7 @@
 
 import { createSlice } from '@reduxjs/toolkit';
 import { Platform } from 'react-native';
+import ENV from '../../config/env';
 import socketService from '../../services/socketService';
 import SecureStorageAdapter from '../secureStoreAdapter';
 
@@ -204,7 +205,7 @@ export const fetchPromoConfig = () => async (dispatch, getState) => {
   if (!auth.token) return null;
 
   try {
-    const API_URL = process.env.EXPO_PUBLIC_API_URL || '';
+    const API_URL = process.env.EXPO_PUBLIC_API_URL || ENV.API_URL;
     const response = await fetch(`${API_URL}/subscriptions/config`, {
       headers: { 'Authorization': `Bearer ${auth.token}`, 'Accept': 'application/json' }
     });
@@ -231,7 +232,7 @@ export const forceSilentRefresh = () => async (dispatch, getState) => {
 
   isSilentRefreshing = true;
   try {
-    const API_URL = process.env.EXPO_PUBLIC_API_URL || '';
+    const API_URL = process.env.EXPO_PUBLIC_API_URL || ENV.API_URL;
     const response = await fetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },

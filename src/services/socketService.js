@@ -3,8 +3,9 @@
 // CSCSM Level: Bank Grade
 
 import { io } from 'socket.io-client';
+import ENV from '../config/env';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || '';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || ENV.API_URL;
 const SOCKET_URL = API_URL.split('/api')[0];
 
 class SocketService {

@@ -3,6 +3,7 @@
 // CSCSM Level: Bank Grade
 
 import { useEffect, useRef, useState } from 'react';
+import ENV from '../config/env';
 
 const useServerWakeup = () => {
   const [isServerReady, setIsServerReady] = useState(false);
@@ -13,7 +14,7 @@ const useServerWakeup = () => {
     let isMounted = true;
     let retryTimer = null;
     
-    let baseUrl = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.XX:5000';
+    let baseUrl = process.env.EXPO_PUBLIC_API_URL || ENV.API_URL;
     const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
     const healthUrl = cleanBaseUrl.endsWith('/api/v1') 
       ? `${cleanBaseUrl}/health` 

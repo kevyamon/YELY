@@ -6,13 +6,14 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import * as Sentry from '@sentry/react-native';
 import { Mutex } from 'async-mutex';
 import { Platform } from 'react-native';
+import ENV from '../../config/env';
 import socketService from '../../services/socketService';
 import SecureStorageAdapter from '../secureStoreAdapter';
 import { logout, setCredentials } from './authSlice';
 import { showErrorToast, setServerWaking } from './uiSlice';
 
 const mutex = new Mutex();
-const API_URL = process.env.EXPO_PUBLIC_API_URL || '';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || ENV.API_URL;
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 

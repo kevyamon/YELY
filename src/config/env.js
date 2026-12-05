@@ -2,8 +2,10 @@
 // VALIDATION STRICTE DE L'ENVIRONNEMENT FRONTEND (Fail-Fast)
 // STANDARD: Industriel
 
+const DEFAULT_PRODUCTION_API_URL = 'https://yely-backend-yzw4.onrender.com/api/v1';
+
 const ENV = {
-  API_URL: process.env.EXPO_PUBLIC_API_URL,
+  API_URL: process.env.EXPO_PUBLIC_API_URL || DEFAULT_PRODUCTION_API_URL,
   SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
   APP_ENV: process.env.EXPO_PUBLIC_APP_ENV || 'development',
   LOCATIONIQ_TOKEN: process.env.EXPO_PUBLIC_LOCATIONIQ_TOKEN,
