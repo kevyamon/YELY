@@ -16,9 +16,7 @@
         "expo-channel-name": "production"
       }
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.7",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.yely.app",
