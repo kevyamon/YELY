@@ -72,7 +72,7 @@ const ProfileForm = ({
         <Text style={styles.label}>{isSeller ? 'Nom de la boutique' : 'Nom complet'}</Text>
         <GlassInput
           value={form.name}
-          onChangeText={(txt) => setForm({ ...form, name: txt })}
+          onChangeText={(txt) => setForm((prev) => ({ ...prev, name: txt }))}
           placeholder={isSeller ? 'Le nom de votre boutique' : 'Votre nom'}
         />
 
@@ -84,7 +84,7 @@ const ProfileForm = ({
         </View>
         <GlassInput
           value={form.phone}
-          onChangeText={(txt) => setForm({ ...form, phone: txt })}
+          onChangeText={(txt) => setForm((prev) => ({ ...prev, phone: txt }))}
           placeholder="Numéro de téléphone"
           keyboardType="phone-pad"
           maxLength={14}
@@ -99,7 +99,7 @@ const ProfileForm = ({
           <Text style={styles.label}>Couleur du Véhicule</Text>
           <GlassInput
             value={form.vehicleColor}
-            onChangeText={(txt) => setForm({ ...form, vehicleColor: txt })}
+            onChangeText={(txt) => setForm((prev) => ({ ...prev, vehicleColor: txt }))}
             placeholder="Ex : Jaune, Rouge, Noir..."
             editable={!isLocked}
           />
@@ -107,7 +107,7 @@ const ProfileForm = ({
           <Text style={styles.label}>Numéro de Plaque d'Immatriculation</Text>
           <GlassInput
             value={form.vehiclePlate}
-            onChangeText={(txt) => setForm({ ...form, vehiclePlate: txt })}
+            onChangeText={(txt) => setForm((prev) => ({ ...prev, vehiclePlate: txt }))}
             placeholder="Immatriculation ou N° Châssis"
             editable={!isLocked}
           />
@@ -116,7 +116,7 @@ const ProfileForm = ({
           <View style={styles.typeSelectorContainer}>
             <TouchableOpacity
               style={[styles.typeOption, form.vehicleType === 'tvs' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
-              onPress={() => !isLocked && setForm({ ...form, vehicleType: 'tvs' })}
+              onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'tvs' }))}
               disabled={isLocked}
               activeOpacity={0.8}
             >
@@ -127,7 +127,7 @@ const ProfileForm = ({
 
             <TouchableOpacity
               style={[styles.typeOption, form.vehicleType === 'apsonic' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
-              onPress={() => !isLocked && setForm({ ...form, vehicleType: 'apsonic' })}
+              onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'apsonic' }))}
               disabled={isLocked}
               activeOpacity={0.8}
             >

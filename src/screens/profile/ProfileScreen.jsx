@@ -85,8 +85,8 @@ const ProfileScreen = ({ navigation }) => {
         ...prev,
         name: p.name || '',
         phone: localPhone,
-        vehicleColor: p.vehicle?.color || '',
-        vehiclePlate: p.vehicle?.plate || '',
+        vehicleColor: p.vehicle?.color || prev.vehicleColor || '',
+        vehiclePlate: p.vehicle?.plate || prev.vehiclePlate || '',
         vehicleType: p.vehicle?.type || prev.vehicleType || 'tvs',
       }));
     }
@@ -162,6 +162,10 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const handleSubmitVerification = async () => {
+    if (!form.vehicleColor?.trim() || !form.vehiclePlate?.trim()) {
+      dispatch(showErrorToast({ title: 'Champs requis', message: 'Veuillez renseigner la couleur et la plaque d\'immatriculation de votre véhicule.' }));
+      return;
+    }
     if (!form.idCardFront || !form.idCardBack || !form.vehicleType) {
       dispatch(showErrorToast({ title: 'Champs requis', message: 'Veuillez sélectionner le recto et le verso de votre pièce d\'identité.' }));
       return;
