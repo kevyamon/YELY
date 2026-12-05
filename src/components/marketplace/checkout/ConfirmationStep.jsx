@@ -131,7 +131,7 @@ export default function ConfirmationStep({
 
         <View style={styles.financialRow}>
           <Text style={[styles.financialLabel, { color: isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)' }]}>FRAIS DE LIVRAISON</Text>
-          <Text style={[styles.financialValue, { color: '#10B981' }]}>+ {deliveryPrice ? deliveryPrice.toLocaleString() : '100'} FCFA</Text>
+          <Text style={[styles.financialValue, { color: '#10B981' }]}>+ {(deliveryPrice || 300).toLocaleString()} FCFA</Text>
         </View>
 
         {/* Bloc Total Doré Résistant aux Grands Montants */}

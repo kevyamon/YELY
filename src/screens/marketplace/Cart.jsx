@@ -30,6 +30,8 @@ import ExploreMarketplaceButton from '../../components/marketplace/ExploreMarket
 
 const { width } = Dimensions.get('window');
 
+const FIXED_DELIVERY_PRICE = 300;
+
 const Cart = ({ navigation }) => {
   useMarketplaceSocketEvents();
   const insets = useSafeAreaInsets();
@@ -176,13 +178,13 @@ const Cart = ({ navigation }) => {
               <Text style={[styles.summaryValue, { color: dynamicTextColor }]}>{totalAmount.toLocaleString()} FCFA</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: dynamicTextColorSec }]}>Livraison</Text>
-              <Text style={[styles.summaryValue, { color: THEME.COLORS.success }]}>Calculé au checkout</Text>
+              <Text style={[styles.summaryLabel, { color: dynamicTextColorSec }]}>Livraison (Maféré)</Text>
+              <Text style={[styles.summaryValue, { color: THEME.COLORS.success }]}>{FIXED_DELIVERY_PRICE.toLocaleString()} FCFA</Text>
             </View>
             <View style={[styles.divider, { backgroundColor: isDarkMode ? 'rgba(212, 175, 55, 0.2)' : 'rgba(212, 175, 55, 0.35)' }]} />
             <View style={styles.summaryRow}>
               <Text style={[styles.totalLabel, { color: dynamicTextColor }]}>TOTAL ESTIMÉ</Text>
-              <Text style={[styles.totalValue, { color: THEME.COLORS.primary }]}>{totalAmount.toLocaleString()} FCFA</Text>
+              <Text style={[styles.totalValue, { color: THEME.COLORS.primary }]}>{(totalAmount + FIXED_DELIVERY_PRICE).toLocaleString()} FCFA</Text>
             </View>
           </GlassCard>
           

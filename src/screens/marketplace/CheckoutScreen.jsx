@@ -35,6 +35,8 @@ import DeliveryStep from '../../components/marketplace/checkout/DeliveryStep';
 import PaymentStep from '../../components/marketplace/checkout/PaymentStep';
 import ConfirmationStep from '../../components/marketplace/checkout/ConfirmationStep';
 
+const FIXED_DELIVERY_PRICE = 300;
+
 const CheckoutScreen = ({ navigation }) => {
   useMarketplaceSocketEvents();
   const { location: userGeoLocation } = useGeolocation();
@@ -55,7 +57,7 @@ const CheckoutScreen = ({ navigation }) => {
   const [note, setNote] = useState('');
   const [deliveryMode, setDeliveryMode] = useState('current');
   const [clientCoords, setClientCoords] = useState(null);
-  const [deliveryPrice, setDeliveryPrice] = useState(100);
+  const [deliveryPrice, setDeliveryPrice] = useState(FIXED_DELIVERY_PRICE);
   const [isLocating, setIsLocating] = useState(false);
 
   const [isAddressModalVisible, setIsAddressModalVisible] = useState(false);
@@ -120,13 +122,10 @@ const CheckoutScreen = ({ navigation }) => {
     }
   }, [cartItems, deliveryMode]);
 
-  // Calcul du prix de livraison selon le nombre de vendeurs
+  // Tarif fixe de livraison partout à Maféré (300 FCFA)
   useEffect(() => {
     if (cartItems.length > 0) {
-      const uniqueSellers = new Set(cartItems.map((item) => item.sellerId));
-      const nb = uniqueSellers.size;
-      const price = Math.min(300, 100 + (nb - 1) * 50);
-      setDeliveryPrice(price);
+      setDeliveryPrice(FIXED_DELIVERY_PRICE);
     }
   }, [cartItems]);
 
