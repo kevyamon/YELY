@@ -12,7 +12,7 @@ import socketService from '../services/socketService';
 
 const DISMISSED_UPDATE_KEY = 'yely_dismissed_store_update_code';
 
-const getLocalVersionCode = () => {
+export const getLocalVersionCode = () => {
   if (Constants.nativeBuildVersion) {
     const parsed = parseInt(Constants.nativeBuildVersion, 10);
     if (!isNaN(parsed) && parsed > 0) return parsed;
@@ -28,8 +28,8 @@ export const useAppUpdates = () => {
     visible: false,
     type: 'store',
     isForced: false,
-    title: 'Mise a jour disponible',
-    message: 'Une nouvelle version de Yely est disponible.',
+    title: 'Mise à jour disponible',
+    message: 'Une nouvelle version de Yély est disponible.',
     storeUrl: 'https://play.google.com/store/apps/details?id=com.yely.app',
     targetVersionCode: null,
   });
@@ -55,8 +55,8 @@ export const useAppUpdates = () => {
         setUpdateState({
           visible: true,
           type: 'ota',
-          title: 'Mise a jour prete',
-          message: 'Une amelioration a ete telechargee. Redemarrez l\'application pour en profiter immediatement.',
+          title: 'Mise à jour prête',
+          message: 'Une amélioration a été téléchargée. Redémarrez l\'application pour en profiter immédiatement.',
           isForced: false,
           storeUrl: null,
           targetVersionCode: null,
@@ -131,8 +131,8 @@ export const useAppUpdates = () => {
           setUpdateState({
             visible: !maintenance?.isMaintenanceMode,
             type: 'store',
-            title: versioning.updateTitle || 'Mise a jour Play Store',
-            message: versioning.updateMessage || 'Une nouvelle version de Yely est disponible.',
+            title: versioning.updateTitle || 'Mise à jour Play Store',
+            message: versioning.updateMessage || 'Une nouvelle version de Yély est disponible.',
             isForced,
             storeUrl,
             targetVersionCode: remoteLatestCode,

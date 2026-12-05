@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { navigate } from '../navigation/navigationRef';
+import { getLocalVersionCode } from './useAppUpdates';
 import { useUpdateFcmTokenMutation } from '../store/api/usersApiSlice';
 import { selectCurrentUser, selectIsAuthenticated, updateSubscriptionStatus } from '../store/slices/authSlice';
 import { setAppUpdate } from '../store/slices/uiSlice';
@@ -67,7 +68,7 @@ const usePushNotifications = () => {
         try {
           const tokenData = await Notifications.getDevicePushTokenAsync();
           if (tokenData && tokenData.data) {
-            await updateFcmToken({ fcmToken: tokenData.data }).unwrap();
+            await updateFcmToken({ fcmToken: tokenData.data, appVersionCode: getLocalVersionCode(), platform: Platform.OS }).unwrap();
           }
         } catch (error) {
           console.warn('[PUSH] Erreur Token:', error);
@@ -110,14 +111,18 @@ const usePushNotifications = () => {
   useEffect(() => {
     if (isAuthenticated && user?.role && pendingRouting) {
       const timer = setTimeout(() => {
-        const { type, rideId, latestVersion, mandatoryUpdate, updateUrl, isOta, reason, reportId, notificationId } = pendingRouting;
+        const { type, rideId, latestVersion, latestVersionCode, mandatoryUpdate, updateUrl, isOta, reason, reportId, notificationId } = pendingRouting;
         const currentRole = user.role;
-        const currentAppVersion = Constants.expoConfig?.version || '1.2.0';
+        const currentAppVersion = Constants.expoConfig?.version || '1.8';
+        const localVersionCode = getLocalVersionCode();
+        const remoteVersionCode = parseInt(latestVersionCode, 10);
+        const isOutdatedVersion = !isNaN(remoteVersionCode) && remoteVersionCode > 0 ? localVersionCode < remoteVersionCode : latestVersion !== currentAppVersion;
 
         switch (type) {
           case 'SYSTEM_UPDATE':
+            if (!isOutdatedVersion) break;
             dispatch(setAppUpdate({
-              isAvailable: latestVersion !== currentAppVersion,
+              isAvailable: true,
               latestVersion: latestVersion,
               mandatoryUpdate: mandatoryUpdate === 'true',
               updateUrl: updateUrl,
