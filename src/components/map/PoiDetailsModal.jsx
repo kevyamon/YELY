@@ -27,7 +27,13 @@ const PoiDetailsModal = ({ visible, poi, onClose, onSelect, readOnly = false }) 
           </View>
 
           <Text style={styles.title}>{poi.name}</Text>
-          <Text style={styles.subtitle}>Maféré, Côte d'Ivoire</Text>
+          <Text style={styles.subtitle}>
+            {poi.locationPrecision
+              ? `Maféré • ${poi.locationPrecision}`
+              : poi.address
+              ? poi.address
+              : "Maféré, Côte d'Ivoire"}
+          </Text>
 
           {readOnly ? (
             <View style={styles.readOnlyBadge}>

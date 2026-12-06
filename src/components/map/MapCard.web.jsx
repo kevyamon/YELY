@@ -30,12 +30,17 @@ import {
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-const MapInteractionTracker = ({ onInteract, onLongPress }) => {
+const MapInteractionTracker = ({ onInteract, onPress, onLongPress }) => {
   useMapEvents({
     dragstart: onInteract,
     zoomstart: onInteract,
     mousedown: onInteract,
     touchstart: onInteract,
+    click: (e) => {
+      if (onPress && e.latlng) {
+        onPress({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+      }
+    },
     contextmenu: (e) => {
       if (onLongPress && e.latlng) {
         onLongPress({ latitude: e.latlng.lat, longitude: e.latlng.lng });
@@ -65,9 +70,11 @@ const MapCard = forwardRef(({
   mapTopPadding = 140,
   mapBottomPadding = 240,
   onMapReady,
+  onPress,
   onMarkerPress,
   onLongPress,
   hidePOIs = false,
+  showAllPois = false,
   style,
 }, ref) => {
   const mapInstanceRef = useRef(null);
@@ -197,7 +204,9 @@ const MapCard = forwardRef(({
 
   const isCinematicMode = hidePOIs || isRouteValid || rideStatus !== null;
   // Décluttering : Seules les vraies boutiques marchandes sont affichées en marqueur superposé
-  const partnerShops = mapPOIs.filter(poi => poi && (poi.type === 'SHOP' || poi.sellerId || poi.isShop === true));
+  const partnerShops = showAllPois
+    ? mapPOIs.filter(Boolean)
+    : mapPOIs.filter(poi => poi && (poi.type === 'SHOP' || poi.sellerId || poi.isShop === true));
   const visiblePOIs = isCinematicMode ? [] : resolvePoiCollisions(partnerShops, currentZoom);
 
   return (
@@ -212,7 +221,7 @@ const MapCard = forwardRef(({
         whenReady={() => onMapReady?.()}
       >
         <MapEventsHandler onZoomChange={setCurrentZoom} />
-        <MapInteractionTracker onInteract={handleMapInteraction} onLongPress={onLongPress} />
+        <MapInteractionTracker onInteract={handleMapInteraction} onPress={onPress} onLongPress={onLongPress} />
 
         <TileLayer
           url={TILE_URL}

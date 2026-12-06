@@ -642,6 +642,7 @@ const SellerHome = ({ navigation, route }) => {
             onClose={() => setIsLocationModalVisible(false)}
             initialCoords={user.currentLocation?.coordinates}
             initialAddress={user.address}
+            initialPrecision={user.locationPrecision}
           />
           <ShopScheduleModal
             visible={isScheduleModalVisible}

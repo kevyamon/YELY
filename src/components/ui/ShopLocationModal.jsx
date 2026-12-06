@@ -1,22 +1,22 @@
 // src/components/ui/ShopLocationModal.jsx
-// MODALE DE LOCALISATION BOUTIQUE VENDEUR - Carte, Recherche & Pure GPS
+// MODALE DE LOCALISATION BOUTIQUE VENDEUR - Carte interactive, Multi-Boutiques/POI & GPS
 // CSCSM Level: Bank Grade
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  ActivityIndicator, 
-  FlatList, 
-  Keyboard, 
-  useColorScheme, 
-  Alert,
-  Platform,
-  Dimensions
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  FlatList,
+  Keyboard,
+  ScrollView,
+  useColorScheme,
+  Dimensions,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
 import * as Location from 'expo-location';
 
@@ -28,59 +28,93 @@ import MapService from '../../services/mapService';
 import { isLocationInMafereZone, MAFERE_CENTER } from '../../utils/mafereZone';
 import { updateUserInfo } from '../../store/slices/authSlice';
 import { useUpdateShopLocationMutation } from '../../store/api/usersApiSlice';
+import { useGetAllPOIsQuery } from '../../store/api/poiApiSlice';
 import { showToast, showErrorToast } from '../../store/slices/uiSlice';
 
 const { height: screenHeight } = Dimensions.get('window');
 
-const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) => {
+const getPositionWithTimeout = (accuracy, timeoutMs) =>
+  Promise.race([
+    Location.getCurrentPositionAsync({ accuracy }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('GPS_TIMEOUT')), timeoutMs)),
+  ]);
+
+const extractCoordsFromMapEvent = (event) => {
+  const raw = event?.geometry?.coordinates || event?.coordinates;
+  if (Array.isArray(raw) && raw.length >= 2) {
+    const longitude = Number(raw[0]);
+    const latitude = Number(raw[1]);
+    if (!isNaN(latitude) && !isNaN(longitude)) return { latitude, longitude };
+  }
+  if (event?.latitude !== undefined && event?.longitude !== undefined) {
+    const latitude = Number(event.latitude);
+    const longitude = Number(event.longitude);
+    if (!isNaN(latitude) && !isNaN(longitude)) return { latitude, longitude };
+  }
+  return null;
+};
+
+const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress, initialPrecision }) => {
   const dispatch = useDispatch();
-  const userPhone = useSelector((state) => state.auth?.user?.phone);
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === 'dark';
+  const currentUser = useSelector((state) => state.auth?.user);
+  const userPhone = currentUser?.phone;
+  const userId = currentUser?._id;
+  const isDarkMode = useColorScheme() === 'dark';
   const mapRef = useRef(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
-  
+
   const [selectedCoords, setSelectedCoords] = useState(null);
   const [resolvedAddress, setResolvedAddress] = useState('');
+  const [locationPrecision, setLocationPrecision] = useState('');
   const [isResolvingAddress, setIsResolvingAddress] = useState(false);
   const [isLocatingGPS, setIsLocatingGPS] = useState(false);
 
   const [updateShopLocation, { isLoading: isSaving }] = useUpdateShopLocationMutation();
+  const { data: poisResponse } = useGetAllPOIsQuery(undefined, { skip: !visible });
 
-  // Initialisation avec les valeurs existantes
+  // Initialisation avec séparation propre de l'adresse de base et de la précision d'étage/repère
   useEffect(() => {
-    if (visible) {
-      if (initialCoords && initialCoords[0] !== 0 && initialCoords[1] !== 0) {
-        setSelectedCoords({
-          longitude: initialCoords[0],
-          latitude: initialCoords[1]
-        });
-        setResolvedAddress(initialAddress || 'Boutique localisée');
-      } else {
-        setSelectedCoords(null);
-        setResolvedAddress('');
-      }
-      setSearchQuery('');
-      setSuggestions([]);
-    }
-  }, [visible, initialCoords, initialAddress]);
+    if (!visible) return;
+    const savedPrecision = String(initialPrecision || currentUser?.locationPrecision || '').trim();
+    const rawAddr = String(initialAddress || '').trim();
+    let baseAddr = rawAddr;
+    let derivedPrecision = savedPrecision;
 
-  // Centrage initial de la carte
+    if (!derivedPrecision && rawAddr.includes(' — ')) {
+      const parts = rawAddr.split(' — ');
+      baseAddr = parts[0].trim();
+      derivedPrecision = parts.slice(1).join(' — ').trim();
+    } else if (derivedPrecision && rawAddr.endsWith(` — ${derivedPrecision}`)) {
+      baseAddr = rawAddr.slice(0, -(` — ${derivedPrecision}`).length).trim();
+    }
+
+    if (initialCoords && initialCoords[0] !== 0 && initialCoords[1] !== 0) {
+      setSelectedCoords({ longitude: initialCoords[0], latitude: initialCoords[1] });
+      setResolvedAddress(baseAddr || 'Boutique localisée');
+    } else {
+      setSelectedCoords(null);
+      setResolvedAddress('');
+    }
+    setLocationPrecision(derivedPrecision);
+    setSearchQuery('');
+    setSuggestions([]);
+  }, [visible, initialCoords, initialAddress, initialPrecision, currentUser?.locationPrecision]);
+
   useEffect(() => {
     if (visible && selectedCoords && mapRef.current) {
-      setTimeout(() => {
-        mapRef.current?.animateToRegion({
-          latitude: selectedCoords.latitude,
-          longitude: selectedCoords.longitude
-        }, 800);
-      }, 500);
+      const timer = setTimeout(() => {
+        mapRef.current?.animateToRegion(
+          { latitude: selectedCoords.latitude, longitude: selectedCoords.longitude },
+          800
+        );
+      }, 450);
+      return () => clearTimeout(timer);
     }
   }, [visible, selectedCoords]);
 
-  // Recherche de suggestions avec debounce
   useEffect(() => {
     if (!searchQuery || searchQuery.trim().length < 2) {
       setSuggestions([]);
@@ -91,14 +125,12 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
       setIsSearching(true);
       try {
         const results = await MapService.searchPlaces(searchQuery);
-        // Filtrer les suggestions pour ne garder que celles dans la zone Maféré
-        const validResults = (results || []).filter(item => {
-          if (!item.latitude || !item.longitude) return false;
-          return isLocationInMafereZone({
-            latitude: item.latitude,
-            longitude: item.longitude
-          });
-        });
+        const validResults = (results || []).filter(
+          (item) =>
+            item.latitude &&
+            item.longitude &&
+            isLocationInMafereZone({ latitude: item.latitude, longitude: item.longitude }, userPhone)
+        );
         setSuggestions(validResults);
       } catch (err) {
         console.warn('[ShopLocationModal] Suggestions error:', err);
@@ -108,57 +140,97 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
     }, 350);
 
     return () => clearTimeout(delayDebounce);
-  }, [searchQuery]);
+  }, [searchQuery, userPhone]);
 
-  // Sélectionner un lieu suggéré
-  const handleSelectSuggestion = useCallback(async (item) => {
-    Keyboard.dismiss();
-    setSuggestions([]);
-    setSearchQuery('');
-
-    const coords = {
-      latitude: item.latitude,
-      longitude: item.longitude
-    };
-
+  // Sélection générique d'un point (carte, marqueur POI/boutique existant, suggestion ou GPS)
+  const applyCoordinates = useCallback(async (coords, instantLabel) => {
     setSelectedCoords(coords);
-    
-    if (mapRef.current) {
-      mapRef.current.animateToRegion(coords, 800);
-    }
+    const fallback = instantLabel || MapService.getFastBaseAddress(coords.latitude, coords.longitude);
+    setResolvedAddress(fallback);
+    mapRef.current?.animateToRegion?.(coords, 700);
 
-    // Récupérer l'adresse textuelle complète
     setIsResolvingAddress(true);
     try {
       const addr = await MapService.getAddressFromCoordinates(coords.latitude, coords.longitude);
-      setResolvedAddress(addr);
+      if (addr && addr.trim()) {
+        setResolvedAddress(addr);
+      }
     } catch (err) {
-      setResolvedAddress(item.mainText || item.description);
+      console.warn('[ShopLocationModal] Reverse geocode warning:', err);
     } finally {
       setIsResolvingAddress(false);
     }
   }, []);
 
-  // Helper avec timeout pour éviter le blocage infini en intérieur
-  const getPositionWithTimeout = (accuracy, timeoutMs) =>
-    Promise.race([
-      Location.getCurrentPositionAsync({ accuracy }),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('GPS_TIMEOUT')), timeoutMs)
-      ),
-    ]);
+  const handleSelectSuggestion = useCallback(
+    (item) => {
+      Keyboard.dismiss();
+      setSuggestions([]);
+      setSearchQuery('');
+      applyCoordinates(
+        { latitude: Number(item.latitude), longitude: Number(item.longitude) },
+        item.mainText || item.description
+      );
+    },
+    [applyCoordinates]
+  );
 
-  // Détection GPS "Ma position actuelle"
+  // Tapping directement sur la carte (même sur un bâtiment occupé)
+  const handleMapPress = useCallback(
+    (event) => {
+      Keyboard.dismiss();
+      const coords = extractCoordsFromMapEvent(event);
+      if (!coords) return;
+      if (!isLocationInMafereZone(coords, userPhone)) {
+        dispatch(
+          showErrorToast({
+            title: 'Hors Zone',
+            message: 'Cet emplacement se trouve en dehors de la zone de service Yély.',
+          })
+        );
+        return;
+      }
+      applyCoordinates(coords);
+    },
+    [applyCoordinates, dispatch, userPhone]
+  );
+
+  // Tapping un POI (banque, marché) ou une autre boutique partageant le même bâtiment/étage
+  const handleMarkerPress = useCallback(
+    (poi) => {
+      Keyboard.dismiss();
+      const lat = Number(poi?.originalLatitude ?? poi?.latitude);
+      const lng = Number(poi?.originalLongitude ?? poi?.longitude);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      const coords = { latitude: lat, longitude: lng };
+      if (!isLocationInMafereZone(coords, userPhone)) {
+        dispatch(
+          showErrorToast({
+            title: 'Hors Zone',
+            message: 'Cet emplacement se trouve en dehors de la zone de service Yély.',
+          })
+        );
+        return;
+      }
+      const nearLabel = poi?.name ? `Maféré (au niveau de ${poi.name})` : undefined;
+      applyCoordinates(coords, nearLabel);
+    },
+    [applyCoordinates, dispatch, userPhone]
+  );
+
   const handleGPSLocation = async () => {
     setIsLocatingGPS(true);
     try {
       const servicesEnabled = await Location.hasServicesEnabledAsync();
       if (!servicesEnabled) {
-        dispatch(showToast({
-          type: 'warning',
-          title: 'GPS désactivé',
-          message: 'Veuillez activer la localisation (GPS) dans les paramètres de votre téléphone.'
-        }));
+        dispatch(
+          showToast({
+            type: 'warning',
+            title: 'GPS désactivé',
+            message: 'Veuillez activer la localisation (GPS) dans les paramètres de votre téléphone.',
+          })
+        );
         return;
       }
 
@@ -167,17 +239,17 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
         const req = await Location.requestForegroundPermissionsAsync();
         status = req.status;
       }
-
       if (status !== 'granted') {
-        dispatch(showToast({
-          type: 'warning',
-          title: 'Permission GPS',
-          message: 'L\'accès à la position a été refusé. Veuillez activer les permissions GPS.'
-        }));
+        dispatch(
+          showToast({
+            type: 'warning',
+            title: 'Permission GPS',
+            message: "L'accès à la position a été refusé. Veuillez activer les permissions GPS.",
+          })
+        );
         return;
       }
 
-      // Acquisition progressive : High -> Balanced -> Low -> Dernière position connue
       let loc = null;
       try {
         loc = await getPositionWithTimeout(Location.Accuracy.High, 8000);
@@ -194,88 +266,92 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
       }
 
       if (!loc?.coords) {
-        dispatch(showErrorToast({
-          title: 'Signal GPS introuvable',
-          message: 'Impossible de capter votre position. Placez le repère manuellement sur la carte.'
-        }));
+        dispatch(
+          showErrorToast({
+            title: 'Signal GPS introuvable',
+            message: 'Impossible de capter votre position. Touchez la carte ou recherchez un lieu.',
+          })
+        );
         return;
       }
 
-      const coords = {
-        latitude: loc.coords.latitude,
-        longitude: loc.coords.longitude
-      };
-
+      const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
       if (!isLocationInMafereZone(coords, userPhone)) {
-        dispatch(showErrorToast({
-          title: 'Hors Zone',
-          message: 'Votre position actuelle se trouve en dehors de la zone de service Yély.'
-        }));
+        dispatch(
+          showErrorToast({
+            title: 'Hors Zone',
+            message: 'Votre position actuelle se trouve en dehors de la zone de service Yély.',
+          })
+        );
         return;
       }
 
-      // Débloquer immédiatement le bouton Confirmer avec l'adresse de base
-      setSelectedCoords(coords);
-      setResolvedAddress(MapService.getFastBaseAddress(coords.latitude, coords.longitude));
-
-      if (mapRef.current?.animateToRegion) {
-        mapRef.current.animateToRegion(coords, 800);
-      }
-
-      // Affinage du géocodage inversé sans jamais bloquer les coordonnées acquises
-      setIsResolvingAddress(true);
-      try {
-        const addr = await MapService.getAddressFromCoordinates(coords.latitude, coords.longitude);
-        if (addr && addr.trim()) {
-          setResolvedAddress(addr);
-        }
-      } catch (geoErr) {
-        console.warn('[ShopLocationModal] Reverse geocode error:', geoErr);
-      } finally {
-        setIsResolvingAddress(false);
-      }
+      await applyCoordinates(coords);
     } catch (err) {
       console.warn('[ShopLocationModal] GPS error:', err);
-      dispatch(showErrorToast({
-        title: 'Erreur GPS',
-        message: 'Impossible de capter le signal GPS. Vérifiez vos paramètres.'
-      }));
+      dispatch(
+        showErrorToast({
+          title: 'Erreur GPS',
+          message: 'Impossible de capter le signal GPS. Vérifiez vos paramètres.',
+        })
+      );
     } finally {
       setIsLocatingGPS(false);
-      setIsResolvingAddress(false);
     }
   };
 
-  // Soumission
+  // Détection purement informative de boutiques ou POI partageant le même bâtiment (<= 40m)
+  const sharedLocationNames = useMemo(() => {
+    if (!selectedCoords) return [];
+    const allPois = poisResponse?.data || [];
+    const names = [];
+    for (const poi of allPois) {
+      if (!poi || poi.isActive === false) continue;
+      if (userId && poi.sellerId && String(poi.sellerId) === String(userId)) continue;
+      const dist = MapService.calculateDistance(selectedCoords, {
+        latitude: Number(poi.latitude),
+        longitude: Number(poi.longitude),
+      });
+      if (dist <= 40 && poi.name) {
+        names.push(poi.name);
+      }
+    }
+    return names;
+  }, [selectedCoords, poisResponse?.data, userId]);
+
   const handleConfirm = async () => {
     if (!selectedCoords) return;
 
     if (!resolvedAddress || resolvedAddress.trim() === '') {
-      dispatch(showErrorToast({ message: 'Veuillez patienter pendant la résolution de l\'adresse.' }));
+      dispatch(showErrorToast({ message: "Veuillez patienter pendant la résolution de l'adresse." }));
       return;
     }
 
     try {
       const res = await updateShopLocation({
-        coordinates: [selectedCoords.longitude, selectedCoords.latitude], // [longitude, latitude]
-        address: resolvedAddress.trim()
+        coordinates: [selectedCoords.longitude, selectedCoords.latitude],
+        address: resolvedAddress.trim(),
+        locationPrecision: locationPrecision.trim(),
       }).unwrap();
 
-      // Commencer la fermeture de la modale en premier pour éviter le démontage brutal pendant le cycle
       onClose();
 
       setTimeout(() => {
-        // Mettre à jour le store Redux de l'utilisateur après début de transition
-        dispatch(updateUserInfo({
-          currentLocation: res.data.currentLocation,
-          address: res.data.address
-        }));
+        dispatch(
+          updateUserInfo({
+            currentLocation: res.data.currentLocation,
+            address: res.data.address,
+            locationPrecision: res.data.locationPrecision || '',
+          })
+        );
 
-        dispatch(showToast({
-          type: 'success',
-          title: 'Localisation enregistrée',
-          message: 'L\'emplacement de votre boutique a été défini avec succès.'
-        }));
+        dispatch(
+          showToast({
+            type: 'success',
+            title: 'Localisation enregistrée',
+            message: "L'emplacement de votre boutique a été défini avec succès.",
+          })
+        );
       }, 300);
     } catch (error) {
       console.error('[ShopLocationModal] Save error:', error);
@@ -286,20 +362,24 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
 
   const markers = useMemo(() => {
     if (!selectedCoords) return [];
-    return [{
-      id: 'shop_marker',
-      latitude: selectedCoords.latitude,
-      longitude: selectedCoords.longitude,
-      type: 'destination',
-      name: 'Boutique',
-      icon: 'storefront',
-      iconColor: THEME.COLORS.primary
-    }];
+    return [
+      {
+        id: 'shop_marker',
+        latitude: selectedCoords.latitude,
+        longitude: selectedCoords.longitude,
+        type: 'destination',
+        name: 'Ma boutique',
+        icon: 'storefront',
+        iconColor: THEME.COLORS.primary,
+      },
+    ];
   }, [selectedCoords]);
 
-  // Style adaptatif
-  const modalBgColor = isDarkMode ? 'rgba(18, 20, 24, 0.98)' : 'rgba(255, 255, 255, 0.98)';
-  const labelColor = isDarkMode ? THEME.COLORS.textSecondary : 'rgba(0, 0, 0, 0.6)';
+  const modalBgColor = isDarkMode ? THEME.PALETTE.charcoal : THEME.PALETTE.pureWhite;
+  const surfaceBoxBg = isDarkMode ? THEME.PALETTE.richBlack : THEME.PALETTE.offWhite;
+  const textPrimary = isDarkMode ? THEME.PALETTE.pureWhite : THEME.PALETTE.richBlack;
+  const textSecondary = isDarkMode ? THEME.PALETTE.softGray : THEME.PALETTE.charcoal;
+  const boxBorder = isDarkMode ? THEME.COLORS.border : THEME.PALETTE.softGray;
 
   return (
     <GlassModal
@@ -310,104 +390,142 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
       style={[styles.modalStyle, { backgroundColor: modalBgColor }]}
     >
       <View style={styles.container}>
-        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Localisation de ma boutique</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={24} color={THEME.COLORS.champagneGold} />
+          <Text style={[styles.title, { color: textPrimary }]}>Localisation de ma boutique</Text>
+          <TouchableOpacity
+            onPress={onClose}
+            style={[styles.closeBtn, { backgroundColor: surfaceBoxBg, borderColor: boxBorder }]}
+          >
+            <Ionicons name="close" size={22} color={THEME.COLORS.champagneGold} />
           </TouchableOpacity>
         </View>
 
-        {/* Barre de recherche */}
-        <View style={styles.searchWrapper}>
-          <GlassInput
-            placeholder="Rechercher un lieu ou une adresse..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            icon="search-outline"
-          />
-          
-          {isSearching && (
-            <ActivityIndicator 
-              size="small" 
-              color={THEME.COLORS.champagneGold} 
-              style={styles.searchLoader} 
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+          style={styles.bodyScroll}
+        >
+          <View style={styles.searchWrapper}>
+            <GlassInput
+              placeholder="Rechercher un lieu, banque, marché..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              icon="search-outline"
             />
-          )}
-
-          {/* Liste des suggestions de recherche */}
-          {suggestions.length > 0 && (
-            <View style={styles.suggestionsContainer}>
-              <FlatList
-                data={suggestions}
-                keyExtractor={(item, index) => item.placeId || item.id || String(index)}
-                renderItem={({ item }) => (
-                  <TouchableOpacity 
-                    style={styles.suggestionItem} 
-                    onPress={() => handleSelectSuggestion(item)}
-                  >
-                    <Ionicons name="location-outline" size={16} color={THEME.COLORS.champagneGold} style={{ marginRight: 8 }} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.suggestionTextMain} numberOfLines={1}>{item.mainText}</Text>
-                      <Text style={styles.suggestionTextSub} numberOfLines={1}>{item.secondaryText}</Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
-                keyboardShouldPersistTaps="handled"
+            {isSearching && (
+              <ActivityIndicator
+                size="small"
+                color={THEME.COLORS.champagneGold}
+                style={styles.searchLoader}
               />
-            </View>
-          )}
-        </View>
+            )}
 
-        {/* Note informative de recommandations */}
-        <View style={styles.recommendationBox}>
-          <Ionicons name="information-circle" size={18} color={THEME.COLORS.champagneGold} style={styles.infoIcon} />
-          <Text style={[styles.recommendationText, { color: labelColor }]}>
-            <Text style={{ fontWeight: 'bold', color: THEME.COLORS.primary }}>Recommandé :</Text> Utilisez le bouton "Ma position actuelle" si vous êtes présentement dans votre boutique. Sinon, recherchez l'adresse ci-dessus.
-          </Text>
-        </View>
+            {suggestions.length > 0 && (
+              <View style={[styles.suggestionsContainer, { backgroundColor: modalBgColor, borderColor: boxBorder }]}>
+                <FlatList
+                  data={suggestions}
+                  keyExtractor={(item, index) => item.placeId || item.id || String(index)}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={[styles.suggestionItem, { borderBottomColor: boxBorder }]}
+                      onPress={() => handleSelectSuggestion(item)}
+                    >
+                      <Ionicons
+                        name="location-outline"
+                        size={16}
+                        color={THEME.COLORS.champagneGold}
+                        style={{ marginRight: 8 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.suggestionTextMain, { color: textPrimary }]} numberOfLines={1}>
+                          {item.mainText}
+                        </Text>
+                        <Text style={styles.suggestionTextSub} numberOfLines={1}>
+                          {item.secondaryText}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled={true}
+                />
+              </View>
+            )}
+          </View>
 
-        {/* Carte */}
-        <View style={styles.mapContainer}>
-          <MapCard
-            ref={mapRef}
-            location={selectedCoords || MAFERE_CENTER}
-            markers={markers}
-            showUserMarker={!selectedCoords}
-            showRecenterButton={true}
-            mapTopPadding={10}
-            mapBottomPadding={10}
-            style={styles.map}
-            hidePOIs={false}
-          />
-          
-          {isLocatingGPS && (
-            <View style={styles.mapOverlay}>
-              <ActivityIndicator size="large" color={THEME.COLORS.champagneGold} />
-              <Text style={styles.mapOverlayText}>Acquisition du signal GPS...</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Résolution Adresse */}
-        <View style={styles.addressDisplayBox}>
-          <Text style={styles.addressDisplayLabel}>Adresse configurée :</Text>
-          {isResolvingAddress ? (
-            <View style={styles.loaderRow}>
-              <ActivityIndicator size="small" color={THEME.COLORS.champagneGold} />
-              <Text style={styles.loaderRowText}>Résolution de l'adresse...</Text>
-            </View>
-          ) : (
-            <Text style={styles.addressDisplayText} numberOfLines={2}>
-              {resolvedAddress || "Sélectionnez un point GPS..."}
+          <View style={[styles.recommendationBox, { borderColor: THEME.PALETTE.goldDark }]}>
+            <Ionicons name="information-circle" size={17} color={THEME.COLORS.champagneGold} style={styles.infoIcon} />
+            <Text style={[styles.recommendationText, { color: textSecondary }]}>
+              <Text style={{ fontWeight: 'bold', color: THEME.COLORS.primary }}>Astuce :</Text> Touchez la carte, un lieu existant ou « Ma position actuelle » même si vous partagez le même bâtiment ou étage qu'un autre commerce.
             </Text>
-          )}
-        </View>
+          </View>
 
-        {/* Actions */}
+          <View style={[styles.mapContainer, { borderColor: boxBorder }]}>
+            <MapCard
+              ref={mapRef}
+              location={selectedCoords || MAFERE_CENTER}
+              markers={markers}
+              showUserMarker={!selectedCoords}
+              showRecenterButton={true}
+              mapTopPadding={10}
+              mapBottomPadding={10}
+              style={styles.map}
+              hidePOIs={false}
+              showAllPois={true}
+              onPress={handleMapPress}
+              onMarkerPress={handleMarkerPress}
+            />
+
+            {isLocatingGPS && (
+              <View style={styles.mapOverlay}>
+                <ActivityIndicator size="large" color={THEME.COLORS.champagneGold} />
+                <Text style={styles.mapOverlayText}>Acquisition du signal GPS...</Text>
+              </View>
+            )}
+          </View>
+
+          {sharedLocationNames.length > 0 && (
+            <View style={[styles.sharedNoticeBox, { backgroundColor: surfaceBoxBg, borderColor: THEME.COLORS.champagneGold }]}>
+              <Ionicons name="layers-outline" size={16} color={THEME.COLORS.champagneGold} style={{ marginRight: 8 }} />
+              <Text style={[styles.sharedNoticeText, { color: textSecondary }]}>
+                Lieu partagé avec {sharedLocationNames.slice(0, 2).join(', ')}. Vous pouvez confirmer ici et ajouter votre étage ou repère ci-dessous pour lever toute ambiguïté.
+              </Text>
+            </View>
+          )}
+
+          <View style={[styles.addressDisplayBox, { backgroundColor: surfaceBoxBg, borderColor: boxBorder }]}>
+            <Text style={styles.addressDisplayLabel}>Adresse détectée :</Text>
+            {isResolvingAddress ? (
+              <View style={styles.loaderRow}>
+                <ActivityIndicator size="small" color={THEME.COLORS.champagneGold} />
+                <Text style={[styles.loaderRowText, { color: textSecondary }]}>Résolution de l'adresse...</Text>
+              </View>
+            ) : (
+              <Text style={[styles.addressDisplayText, { color: textPrimary }]} numberOfLines={2}>
+                {resolvedAddress || 'Touchez la carte ou utilisez votre GPS...'}
+              </Text>
+            )}
+          </View>
+
+          <View style={[styles.precisionBox, { backgroundColor: surfaceBoxBg, borderColor: boxBorder }]}>
+            <Text style={styles.addressDisplayLabel}>
+              Précision : étage, porte, stand ou repère (optionnel)
+            </Text>
+            <TextInput
+              style={[styles.precisionInput, { color: textPrimary }]}
+              placeholder="Ex: 2e étage, porte 4 / au-dessus de la banque"
+              placeholderTextColor={THEME.COLORS.textTertiary}
+              value={locationPrecision}
+              onChangeText={setLocationPrecision}
+              maxLength={140}
+            />
+          </View>
+        </ScrollView>
+
         <View style={styles.actionsRow}>
-          <TouchableOpacity 
-            style={styles.gpsBtn} 
+          <TouchableOpacity
+            style={styles.gpsBtn}
             onPress={handleGPSLocation}
             disabled={isLocatingGPS || isSaving}
             activeOpacity={0.8}
@@ -428,20 +546,20 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[
-              styles.confirmBtn, 
-              (!selectedCoords || isSaving || isResolvingAddress) && styles.confirmBtnDisabled
-            ]} 
+              styles.confirmBtn,
+              (!selectedCoords || isSaving || isResolvingAddress) && styles.confirmBtnDisabled,
+            ]}
             onPress={handleConfirm}
             disabled={!selectedCoords || isSaving || isResolvingAddress}
             activeOpacity={0.85}
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color="#000" />
+              <ActivityIndicator size="small" color={THEME.PALETTE.pureBlack} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle" size={16} color="#000" style={{ marginRight: 6 }} />
+                <Ionicons name="checkmark-circle" size={16} color={THEME.PALETTE.pureBlack} style={{ marginRight: 6 }} />
                 <Text style={styles.confirmBtnText} numberOfLines={1}>Confirmer</Text>
               </>
             )}
@@ -459,39 +577,35 @@ const styles = StyleSheet.create({
     borderColor: THEME.COLORS.champagneGold,
     width: '95%',
     maxWidth: 500,
-    padding: 18,
+    padding: 16,
     alignSelf: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    elevation: 24,
+    ...THEME.SHADOWS.strong,
   },
   container: {
     width: '100%',
-    maxHeight: screenHeight * 0.82,
+    maxHeight: screenHeight * 0.84,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   title: {
     fontSize: 16.5,
     fontWeight: '900',
-    color: THEME.COLORS.textPrimary,
     flex: 1,
   },
   closeBtn: {
     padding: 4,
-    backgroundColor: THEME.COLORS.glassSurface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: THEME.COLORS.border,
+  },
+  bodyScroll: {
+    flexGrow: 0,
   },
   searchWrapper: {
-    marginBottom: 10,
+    marginBottom: 8,
     position: 'relative',
     zIndex: 100,
     elevation: 20,
@@ -506,16 +620,10 @@ const styles = StyleSheet.create({
     top: 50,
     left: 0,
     right: 0,
-    backgroundColor: THEME.COLORS.glassModal,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: THEME.COLORS.border,
-    maxHeight: 180,
+    maxHeight: 160,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
     elevation: 10,
   },
   suggestionItem: {
@@ -524,10 +632,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
   },
   suggestionTextMain: {
-    color: THEME.COLORS.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -538,29 +644,26 @@ const styles = StyleSheet.create({
   },
   recommendationBox: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.15)',
     borderRadius: 10,
     padding: 8,
-    marginBottom: 12,
+    marginBottom: 10,
     alignItems: 'center',
   },
   infoIcon: {
     marginRight: 8,
   },
   recommendationText: {
-    fontSize: 10.5,
+    fontSize: 11,
     flex: 1,
     lineHeight: 15,
   },
   mapContainer: {
-    height: screenHeight * 0.3,
+    height: Math.min(220, screenHeight * 0.25),
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: THEME.COLORS.border,
-    marginBottom: 12,
+    marginBottom: 10,
     position: 'relative',
   },
   map: {
@@ -568,7 +671,7 @@ const styles = StyleSheet.create({
   },
   mapOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: THEME.COLORS.overlayDark,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 999,
@@ -579,13 +682,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  sharedNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 8,
+    marginBottom: 8,
+  },
+  sharedNoticeText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '600',
+  },
   addressDisplayBox: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: THEME.COLORS.border,
-    marginBottom: 14,
+    marginBottom: 8,
+  },
+  precisionBox: {
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    marginBottom: 12,
   },
   addressDisplayLabel: {
     fontSize: 11,
@@ -595,9 +717,13 @@ const styles = StyleSheet.create({
   },
   addressDisplayText: {
     fontSize: 13,
-    color: THEME.COLORS.textPrimary,
     fontWeight: '600',
     lineHeight: 18,
+  },
+  precisionInput: {
+    fontSize: 13,
+    paddingVertical: 4,
+    fontWeight: '500',
   },
   loaderRow: {
     flexDirection: 'row',
@@ -605,14 +731,13 @@ const styles = StyleSheet.create({
   },
   loaderRowText: {
     fontSize: 12,
-    color: THEME.COLORS.textSecondary,
     marginLeft: 6,
   },
   actionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 10,
-    marginTop: 2,
+    paddingTop: 6,
   },
   gpsBtn: {
     flex: 1,
@@ -647,7 +772,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   confirmBtnText: {
-    color: '#000',
+    color: THEME.PALETTE.pureBlack,
     fontWeight: '900',
     fontSize: 13,
     textAlign: 'center',

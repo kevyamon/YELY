@@ -497,6 +497,7 @@ const SellerDashboard = ({ navigation }) => {
           onClose={() => setIsLocationModalVisible(false)}
           initialCoords={currentUser.currentLocation?.coordinates}
           initialAddress={currentUser.address}
+          initialPrecision={currentUser.locationPrecision}
         />
       )}
 

@@ -36,11 +36,11 @@ export const resolvePoiCollisions = (pois, zoom) => {
     const lng = Number(poi.longitude);
     if (isNaN(lat) || isNaN(lng)) continue;
 
-    const locKey = `${lat.toFixed(5)}_${lng.toFixed(5)}`;
+    const locKey = `${Math.round(lat * 4500)}_${Math.round(lng * 4500)}`;
     if (!exactLocationBuckets.has(locKey)) {
       exactLocationBuckets.set(locKey, []);
     }
-    exactLocationBuckets.get(locKey).push({ ...poi });
+    exactLocationBuckets.get(locKey).push({ ...poi, originalLatitude: lat, originalLongitude: lng });
   }
 
   const dispersedPois = [];
@@ -50,7 +50,7 @@ export const resolvePoiCollisions = (pois, zoom) => {
     } else {
       // Micro-dispersion en rosace (Spiderfy) pour rendre chaque boutique d'un même immeuble cliquable
       const count = bucket.length;
-      const radiusDeg = 0.00012; // ~12 mètres de dispersion
+      const radiusDeg = 0.00014; // ~15 mètres de dispersion
       bucket.forEach((item, index) => {
         const angle = (2 * Math.PI * index) / count;
         item.latitude = Number(item.latitude) + radiusDeg * Math.sin(angle);

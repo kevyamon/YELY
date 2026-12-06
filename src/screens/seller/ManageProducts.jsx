@@ -8,13 +8,9 @@ import {
   Alert, 
   FlatList, 
   Image, 
-  KeyboardAvoidingView, 
-  Modal, 
   Platform, 
-  ScrollView, 
   StyleSheet, 
   Text, 
-  TextInput, 
   TouchableOpacity, 
   View,
   StatusBar,
@@ -32,6 +28,7 @@ import { showToast, showErrorToast } from '../../store/slices/uiSlice';
 import useMarketplaceSocketEvents from '../../hooks/useMarketplaceSocketEvents';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import GlassModal from '../../components/ui/GlassModal';
+import ProductFormModal from '../../components/seller/ProductFormModal';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectCurrentUser } from '../../store/slices/authSlice';
 import THEME from '../../theme/theme';
@@ -53,7 +50,6 @@ const ManageProducts = ({ navigation }) => {
 
   const [showScrollTop, setShowScrollTop] = useState(false);
   const listRef = useRef(null);
-  const modalScrollRef = useRef(null);
 
   const handleScroll = (event) => {
     setShowScrollTop(event.nativeEvent.contentOffset.y > 150);
@@ -134,7 +130,7 @@ const ManageProducts = ({ navigation }) => {
   const handleOpenAddModal = () => {
     if (!isLocationSet) {
       Alert.alert(
-        "Localisation requise 📍",
+        "Localisation requise",
         "Veuillez définir la localisation de votre boutique sur le tableau de bord avant de publier un article. Cela permettra aux livreurs d'estimer et de récupérer vos colis correctement.",
         [
           { text: "Retour", style: "cancel" },
@@ -368,165 +364,20 @@ const ManageProducts = ({ navigation }) => {
 
       <ScrollToTopButton visible={showScrollTop} onPress={scrollToTop} />
 
-      {/* MODAL AJOUT/EDITION */}
-      <Modal
+      <ProductFormModal
         visible={modalVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={resetForm}
-      >
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingProduct ? 'Modifier le produit' : 'Nouveau produit'}
-              </Text>
-              <TouchableOpacity onPress={resetForm}>
-                <MaterialCommunityIcons name="close" size={24} color={THEME.COLORS.textPrimary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView ref={modalScrollRef} showsVerticalScrollIndicator={false}>
-              <View style={[styles.formGroup, { marginTop: THEME.SPACING.xs }]}>
-                <Text style={styles.label}>Photos du produit * <Text style={styles.subLabel}>(au moins 1 obligatoire)</Text></Text>
-                <View style={styles.imagesGrid}>
-                  {form.images.map((img, index) => (
-                    <View key={index} style={styles.imageWrapper}>
-                      <Image source={{ uri: img.uri }} style={styles.gridImage} />
-                      <TouchableOpacity 
-                        style={styles.removeImageBtn} 
-                        onPress={() => removeImage(index)}
-                      >
-                        <MaterialCommunityIcons name="close-circle" size={24} color={THEME.COLORS.danger} />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                  
-                  {form.images.length < 10 && (
-                    <TouchableOpacity style={styles.addImageCard} onPress={handlePickImage}>
-                      <MaterialCommunityIcons name="camera-plus" size={32} color={THEME.COLORS.primary} />
-                      <Text style={styles.addImageText}>{form.images.length}/10</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>Catégorie *</Text>
-                
-                {/* Recherche de catégorie */}
-                <View style={styles.searchCatWrapper}>
-                  <MaterialCommunityIcons name="magnify" size={18} color={THEME.COLORS.textTertiary} style={styles.searchCatIcon} />
-                  <TextInput
-                    style={styles.searchCatInput}
-                    placeholder="Rechercher une catégorie..."
-                    placeholderTextColor={THEME.COLORS.textTertiary}
-                    value={catSearch}
-                    onChangeText={setCatSearch}
-                  />
-                  {catSearch !== '' && (
-                    <TouchableOpacity onPress={() => setCatSearch('')} style={styles.clearSearchCatBtn}>
-                      <MaterialCommunityIcons name="close-circle" size={16} color={THEME.COLORS.textTertiary} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
-                  {CATEGORIES.filter(cat => 
-                    cat.label.toLowerCase().includes(catSearch.toLowerCase())
-                  ).map((cat) => (
-                    <TouchableOpacity 
-                      key={cat.value} 
-                      style={[styles.catPill, form.category === cat.value && styles.catPillActive]}
-                      onPress={() => setForm({...form, category: cat.value})}
-                    >
-                      <Text style={[styles.catPillText, form.category === cat.value && styles.catPillTextActive]}>
-                        {cat.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                  {CATEGORIES.filter(cat => 
-                    cat.label.toLowerCase().includes(catSearch.toLowerCase())
-                  ).length === 0 && (
-                    <Text style={styles.noCatText}>Aucune catégorie trouvée</Text>
-                  )}
-                </ScrollView>
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>Nom du produit *</Text>
-                <TextInput 
-                  style={styles.input}
-                  placeholder="Ex: Burger Spécial"
-                  placeholderTextColor={THEME.COLORS.textTertiary}
-                  value={form.name}
-                  onChangeText={(t) => setForm({...form, name: t})}
-                  onFocus={() => setTimeout(() => modalScrollRef.current?.scrollTo({ y: 140, animated: true }), 100)}
-                />
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>Prix (FCFA) *</Text>
-                <TextInput 
-                  style={styles.input}
-                  placeholder="Ex: 2500"
-                  placeholderTextColor={THEME.COLORS.textTertiary}
-                  keyboardType="numeric"
-                  value={form.price}
-                  onChangeText={(t) => setForm({...form, price: t})}
-                  onFocus={() => setTimeout(() => modalScrollRef.current?.scrollTo({ y: 240, animated: true }), 100)}
-                />
-              </View>
-
-              {form.category !== 'Food' && (
-                <View style={styles.formGroup}>
-                  <Text style={styles.label}>Quantité en stock *</Text>
-                  <TextInput 
-                    style={styles.input}
-                    placeholder="Ex: 50"
-                    placeholderTextColor={THEME.COLORS.textTertiary}
-                    keyboardType="numeric"
-                    value={form.stockCount}
-                    onChangeText={(t) => setForm({...form, stockCount: t})}
-                    onFocus={() => setTimeout(() => modalScrollRef.current?.scrollTo({ y: 300, animated: true }), 100)}
-                  />
-                </View>
-              )}
-
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>Description</Text>
-                <TextInput 
-                  style={[styles.input, styles.textArea]}
-                  placeholder="Détails du produit..."
-                  placeholderTextColor={THEME.COLORS.textTertiary}
-                  multiline
-                  numberOfLines={3}
-                  value={form.description}
-                  onChangeText={(t) => setForm({...form, description: t})}
-                  onFocus={() => setTimeout(() => modalScrollRef.current?.scrollTo({ y: 340, animated: true }), 100)}
-                />
-              </View>
-
-              <TouchableOpacity 
-                style={[styles.submitBtn, (isCreating || isUpdating) && styles.submitBtnDisabled]}
-                onPress={handleSubmit}
-                disabled={isCreating || isUpdating}
-              >
-                {isCreating || isUpdating ? (
-                  <ActivityIndicator color="#000" />
-                ) : (
-                  <Text style={styles.submitBtnText}>
-                    {editingProduct ? 'METTRE À JOUR' : 'PUBLIER LE PRODUIT'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        editingProduct={editingProduct}
+        form={form}
+        setForm={setForm}
+        categories={CATEGORIES}
+        catSearch={catSearch}
+        setCatSearch={setCatSearch}
+        onPickImage={handlePickImage}
+        onRemoveImage={removeImage}
+        onSubmit={handleSubmit}
+        onClose={resetForm}
+        isSubmitting={isCreating || isUpdating}
+      />
 
       <ConfirmModal 
         visible={showDeleteModal}
@@ -630,72 +481,6 @@ const styles = StyleSheet.create({
   emptyText: { color: THEME.COLORS.textTertiary, marginTop: 15 },
   shopBtn: { marginTop: 20, backgroundColor: THEME.COLORS.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 25 },
   shopBtnText: { color: THEME.COLORS.textInverse, fontWeight: 'bold' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { 
-    backgroundColor: THEME.COLORS.background, 
-    borderRadius: 28, 
-    padding: 24, 
-    maxHeight: '85%',
-    width: '92%',
-    maxWidth: 550,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    ...THEME.SHADOWS.strong,
-  },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.COLORS.textPrimary },
-  subLabel: { fontSize: 11, fontWeight: 'normal', color: THEME.COLORS.textTertiary },
-  
-  imagesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 },
-  imageWrapper: { width: '31%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', position: 'relative', backgroundColor: THEME.COLORS.glassSurface },
-  gridImage: { width: '100%', height: '100%' },
-  removeImageBtn: { position: 'absolute', top: 2, right: 2, zIndex: 5 },
-  addImageCard: { width: '31%', aspectRatio: 1, borderRadius: 12, borderWhidth: 1, borderColor: THEME.COLORS.primary, borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.05)', borderWidth: 1 },
-  addImageText: { color: THEME.COLORS.primary, fontSize: 10, fontWeight: 'bold', marginTop: 4 },
-  
-  formGroup: { marginBottom: 20 },
-  label: { color: THEME.COLORS.textSecondary, marginBottom: 8, fontSize: 14, fontWeight: '600' },
-  catScroll: { gap: 10, paddingBottom: 10 },
-  catPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: THEME.COLORS.glassSurface, borderWidth: 1, borderColor: THEME.COLORS.border },
-  catPillActive: { backgroundColor: THEME.COLORS.primary, borderColor: THEME.COLORS.primary },
-  catPillText: { color: THEME.COLORS.textTertiary, fontSize: 12, fontWeight: '600' },
-  catPillTextActive: { color: THEME.COLORS.deepAsphalt },
-  input: { backgroundColor: THEME.COLORS.glassSurface, borderRadius: 12, padding: 14, color: THEME.COLORS.textPrimary, borderWidth: 1, borderColor: THEME.COLORS.border },
-  textArea: { height: 100, textAlignVertical: 'top' },
-  submitBtn: { backgroundColor: THEME.COLORS.primary, paddingVertical: 18, borderRadius: THEME.BORDERS.radius.pill, alignItems: 'center', marginTop: 10, ...THEME.SHADOWS.gold },
-  submitBtnDisabled: { opacity: 0.6 },
-  submitBtnText: { color: THEME.COLORS.deepAsphalt, fontWeight: '900', letterSpacing: 1 },
-
-  // Styles de recherche de catégorie et de modale de validation
-  searchCatWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.COLORS.glassSurface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: THEME.COLORS.border,
-    marginBottom: 12,
-    paddingHorizontal: 12,
-  },
-  searchCatIcon: {
-    marginRight: 8,
-  },
-  searchCatInput: {
-    flex: 1,
-    color: THEME.COLORS.textPrimary,
-    fontSize: 13,
-    paddingVertical: 10,
-  },
-  clearSearchCatBtn: {
-    padding: 4,
-  },
-  noCatText: {
-    color: THEME.COLORS.textTertiary,
-    fontSize: 12,
-    fontStyle: 'italic',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
   validationModalContent: {
     alignItems: 'center',
     paddingVertical: 10,

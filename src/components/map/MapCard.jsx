@@ -45,11 +45,11 @@ const resolvePoiCollisions = (pois) => {
     const lng = Number(poi.longitude);
     if (isNaN(lat) || isNaN(lng)) continue;
 
-    const locKey = `${lat.toFixed(5)}_${lng.toFixed(5)}`;
+    const locKey = `${Math.round(lat * 4500)}_${Math.round(lng * 4500)}`;
     if (!exactLocationBuckets.has(locKey)) {
       exactLocationBuckets.set(locKey, []);
     }
-    exactLocationBuckets.get(locKey).push({ ...poi });
+    exactLocationBuckets.get(locKey).push({ ...poi, originalLatitude: lat, originalLongitude: lng });
   }
 
   const dispersedPois = [];
@@ -59,7 +59,7 @@ const resolvePoiCollisions = (pois) => {
     } else {
       // Micro-dispersion radiale (Spiderfy) pour rendre chaque boutique d'un même immeuble sélectionnable
       const count = bucket.length;
-      const radiusDeg = 0.00012; // ~12 mètres de décalage
+      const radiusDeg = 0.00014; // ~15 mètres de décalage
       bucket.forEach((item, index) => {
         const angle = (2 * Math.PI * index) / count;
         item.latitude = Number(item.latitude) + radiusDeg * Math.sin(angle);
@@ -111,6 +111,7 @@ const MapCard = forwardRef(({
   onRegionDidChange,
   style,
   hidePOIs = false,
+  showAllPois = false,
   children,
 }, ref) => {
   const cameraRef = useRef(null);
@@ -271,7 +272,9 @@ const MapCard = forwardRef(({
 
   const isCinematicMode = hidePOIs || isRouteValid || rideStatus !== null;
   // Décluttering : Seules les vraies boutiques marchandes ont un marqueur superposé
-  const partnerShops = mapPOIs.filter(poi => poi && (poi.type === 'SHOP' || poi.sellerId || poi.isShop === true));
+  const partnerShops = showAllPois
+    ? mapPOIs.filter(Boolean)
+    : mapPOIs.filter(poi => poi && (poi.type === 'SHOP' || poi.sellerId || poi.isShop === true));
   const visiblePOIs = isCinematicMode ? [] : resolvePoiCollisions(partnerShops);
   
   const displayUserMarker = showUserMarker && !isOngoingRide && location && location.latitude && !isDriver;
@@ -536,7 +539,10 @@ const arePropsEqual = (prevProps, nextProps) => {
     prevProps.showUserMarker === nextProps.showUserMarker &&
     prevProps.isDriver === nextProps.isDriver &&
     prevProps.rideStatus === nextProps.rideStatus &&
-    prevProps.hidePOIs === nextProps.hidePOIs
+    prevProps.hidePOIs === nextProps.hidePOIs &&
+    prevProps.showAllPois === nextProps.showAllPois &&
+    prevProps.onPress === nextProps.onPress &&
+    prevProps.onMarkerPress === nextProps.onMarkerPress
   );
 };
 
