@@ -150,6 +150,30 @@ const OrderTracking = ({ route, navigation }) => {
           <Text style={styles.orderNumber}>Commande #{order._id.slice(-6).toUpperCase()}</Text>
         </GlassCard>
 
+        {order.deliveryCode && !isCancelled && order.status !== 'delivered' && (
+          <GlassCard style={styles.codeCard}>
+            <View style={styles.codeHeaderRow}>
+              <Ionicons name="key-outline" size={20} color={THEME.COLORS.primary} />
+              <Text style={styles.codeTitle}>Votre Code de Livraison</Text>
+            </View>
+            <Text style={styles.codeValue}>{order.deliveryCode}</Text>
+            <Text style={styles.codeAmount}>
+              Montant à payer au livreur : {order.totalPrice.toLocaleString()} FCFA (Livraison incluse)
+            </Text>
+            <Text style={styles.codeHint}>
+              Ne communiquez ce code au livreur qu’après avoir reçu votre colis et lui avoir remis l’argent.
+            </Text>
+            <TouchableOpacity
+              style={styles.guideLinkBtn}
+              onPress={() => navigation.navigate('DeliveryGuide', { initialRole: 'client' })}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="help-circle-outline" size={16} color={THEME.COLORS.primary} />
+              <Text style={styles.guideLinkText}>Comment fonctionne la livraison ?</Text>
+            </TouchableOpacity>
+          </GlassCard>
+        )}
+
         <GlassCard style={styles.timelineCard}>
           <Text style={styles.sectionTitle}>Progression</Text>
           <View style={styles.timeline}>
@@ -221,6 +245,14 @@ const styles = StyleSheet.create({
   statusIconBg: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center', marginBottom: 15 },
   statusLabel: { fontSize: 22, fontWeight: 'bold', color: THEME.COLORS.textPrimary },
   orderNumber: { fontSize: 14, color: THEME.COLORS.textTertiary, marginTop: 5 },
+  codeCard: { padding: 20, marginBottom: 20, alignItems: 'center', borderColor: THEME.COLORS.primary, borderWidth: 1.5 },
+  codeHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  codeTitle: { fontSize: 14, fontWeight: 'bold', color: THEME.COLORS.primary, textTransform: 'uppercase', letterSpacing: 1 },
+  codeValue: { fontSize: 34, fontWeight: 'bold', color: THEME.COLORS.textPrimary, letterSpacing: 10, marginVertical: 8 },
+  codeAmount: { fontSize: 14, fontWeight: 'bold', color: THEME.COLORS.textPrimary, marginBottom: 6, textAlign: 'center' },
+  codeHint: { fontSize: 12, color: THEME.COLORS.textSecondary, textAlign: 'center', lineHeight: 18 },
+  guideLinkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: THEME.BORDERS.radius.pill, backgroundColor: THEME.COLORS.overlay },
+  guideLinkText: { fontSize: 12, fontWeight: 'bold', color: THEME.COLORS.primary },
   timelineCard: { padding: 25, marginBottom: 20 },
   sectionTitle: { fontSize: 16, fontWeight: '900', color: THEME.COLORS.primary, marginBottom: 25, letterSpacing: 1, textTransform: 'uppercase' },
   timeline: { paddingLeft: 5 },

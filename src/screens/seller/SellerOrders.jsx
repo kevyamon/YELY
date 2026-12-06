@@ -32,6 +32,7 @@ import THEME from '../../theme/theme';
 import GoldButton from '../../components/ui/GoldButton';
 import MarketplaceDetailsHeader from '../../components/marketplace/MarketplaceDetailsHeader';
 import GlassModal from '../../components/ui/GlassModal';
+import SellerOrderTrustBox from '../../components/marketplace/SellerOrderTrustBox';
 
 const STATUS_CONFIG = {
   'pending': { label: 'Nouvelle', color: THEME.COLORS.warning, action: 'Confirmer', next: 'confirmed' },
@@ -327,6 +328,8 @@ const OrderCard = ({
         )}
       </View>
 
+      <SellerOrderTrustBox item={item} />
+
       {/* Répartition Financière Complète */}
       <View style={[styles.financialSection, {
         backgroundColor: isDark ? 'rgba(255,255,255,0.015)' : 'rgba(0,0,0,0.01)',
@@ -418,6 +421,16 @@ const OrderCard = ({
   return (
     <ScreenWrapper style={styles.container}>
       <MarketplaceDetailsHeader title="Commandes Reçues" showCart={false} isOverlay={false} />
+
+      <TouchableOpacity
+        style={styles.guideBarBtn}
+        onPress={() => navigation.navigate('DeliveryGuide', { initialRole: 'seller' })}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="help-circle-outline" size={16} color={THEME.COLORS.primary} />
+        <Text style={styles.guideBarText}>Guide livraison & codes vendeur</Text>
+        <Ionicons name="chevron-forward" size={15} color={THEME.COLORS.primary} />
+      </TouchableOpacity>
 
       {/* SÉLECTEUR D'ONGLETS PREMIUM */}
       <View style={[styles.tabsContainer, {
@@ -586,8 +599,28 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   tabTextActive: {
-    color: '#000000',
+    color: THEME.COLORS.textInverse,
     fontWeight: '800'
+  },
+  guideBarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: THEME.BORDERS.radius.md,
+    backgroundColor: THEME.COLORS.overlay,
+    borderWidth: 1,
+    borderColor: THEME.COLORS.border,
+  },
+  guideBarText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.COLORS.primary,
   },
   
   // Grille d'articles premium et visuels

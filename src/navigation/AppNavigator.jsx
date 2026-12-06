@@ -51,6 +51,8 @@ import SellerDashboard from '../screens/seller/SellerDashboard';
 import SellerOrders from '../screens/seller/SellerOrders';
 import SellerSalesHistory from '../screens/seller/SellerSalesHistory';
 import LedgerHistory from '../screens/seller/LedgerHistory';
+import DriverDebtsScreen from '../screens/driver/DriverDebtsScreen';
+import DeliveryGuideScreen from '../screens/guide/DeliveryGuideScreen';
 import HistoryScreen from '../screens/history/HistoryScreen';
 import ReportScreen from '../screens/report/ReportScreen';
 import SplashScreenComponent from '../screens/SplashScreen';
@@ -253,6 +255,8 @@ const AppNavigator = () => {
             <Stack.Screen name="SellerOrders" component={SellerOrders} />
             <Stack.Screen name="ManageProducts" component={ManageProducts} />
             <Stack.Screen name="LedgerHistory" component={LedgerHistory} />
+            <Stack.Screen name="DriverDebts" component={DriverDebtsScreen} />
+            <Stack.Screen name="DeliveryGuide" component={DeliveryGuideScreen} />
             <Stack.Screen name="SellerSalesHistory" component={SellerSalesHistory} />
             
             <Stack.Group screenOptions={{ presentation: 'transparentModal' }}>

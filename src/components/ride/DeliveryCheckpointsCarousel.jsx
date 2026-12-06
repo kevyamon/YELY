@@ -162,16 +162,16 @@ const DeliveryCheckpointsCarousel = ({
               ) : (
                 <TouchableOpacity
                   style={styles.collectActionBtn}
-                  onPress={() => onCollectPoint(sellerId)}
+                  onPress={() => onCollectPoint(sellerId, sellerName)}
                   disabled={isCollectingPoint}
                   activeOpacity={0.85}
                 >
                   {isCollectingPoint ? (
-                    <ActivityIndicator size="small" color="#121418" />
+                    <ActivityIndicator size="small" color={THEME.COLORS.textInverse} />
                   ) : (
                     <>
-                      <Ionicons name="checkmark-sharp" size={16} color="#121418" style={{ marginRight: 6 }} />
-                      <Text style={styles.collectActionText}>Valider la récupération</Text>
+                      <Ionicons name="key-outline" size={16} color={THEME.COLORS.textInverse} style={{ marginRight: 6 }} />
+                      <Text style={styles.collectActionText}>Saisir code vendeur</Text>
                     </>
                   )}
                 </TouchableOpacity>

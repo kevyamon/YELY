@@ -8,7 +8,7 @@ import { playSound } from '../utils/soundHelper';
 import socketService from '../services/socketService';
 import { apiSlice } from '../store/slices/apiSlice';
 import { logout, updatePromoMode, updateSubscriptionStatus, updateUserInfo } from '../store/slices/authSlice';
-import { showSuccessToast } from '../store/slices/uiSlice'; // AJOUT : Import du Toast
+import { showSuccessToast } from '../store/slices/uiSlice';
 import useAdminSocketEvents from './useAdminSocketEvents';
 import usePoiSocketEvents from './usePoiSocketEvents';
 import useReportSocketEvents from './useReportSocketEvents';
@@ -21,70 +21,74 @@ const useSocketEvents = () => {
 
   useEffect(() => {
     const handlePromoModeChange = (data) => {
-      console.info("[SOCKET] Mode Promo Global mis a jour:", data);
+      console.info('[SOCKET] Mode Promo Global mis a jour:', data);
       dispatch(updatePromoMode(data));
     };
 
     const handlePromoUpdated = (data) => {
-      console.info("[SOCKET] Statut Promo Classique mis a jour:", data);
+      console.info('[SOCKET] Statut Promo Classique mis a jour:', data);
       dispatch(apiSlice.util.invalidateTags(['Stats', 'Subscription', 'SystemConfig']));
     };
 
     const handleSubscriptionRejected = (data) => {
-      console.info("[SOCKET] Abonnement refuse:", data);
+      console.info('[SOCKET] Abonnement refuse:', data);
       dispatch(updateSubscriptionStatus({ isActive: false, isPending: false, isRejected: true, rejectionReason: data?.reason || null }));
       dispatch(apiSlice.util.invalidateTags(['Subscription', 'User']));
     };
 
     const handleSubscriptionValidated = (data) => {
-      console.info("[SOCKET] Abonnement active en temps reel:", data);
-      dispatch(updateSubscriptionStatus({ 
-        isActive: true, 
-        isPending: false, 
-        isRejected: false, 
+      console.info('[SOCKET] Abonnement active en temps reel:', data);
+      dispatch(updateSubscriptionStatus({
+        isActive: true,
+        isPending: false,
+        isRejected: false,
         rejectionReason: null,
         expiresAt: data?.expiresAt || null
       }));
       dispatch(showSuccessToast({
-        title: "Abonnement Actif",
-        message: "Votre Passe Yely est desormais confirme et actif."
+        title: 'Abonnement Actif',
+        message: 'Votre Passe Yely est desormais confirme et actif.'
       }));
       dispatch(apiSlice.util.invalidateTags(['Subscription', 'User']));
     };
 
     const handleIdentityUpdate = (data) => {
-      console.info("[SOCKET] Mise a jour identite recue:", data);
+      console.info('[SOCKET] Mise a jour identite recue:', data);
       dispatch(updateUserInfo({ verificationStatus: data.status, rejectionReason: data.reason || null }));
     };
 
     const handleUserBanned = () => {
-      console.warn("[SOCKET] Utilisateur banni en direct ! Ejection.");
+      console.warn('[SOCKET] Utilisateur banni en direct ! Ejection.');
       dispatch(logout());
     };
 
     const handleForceLogout = () => {
-      console.warn("[SOCKET] Droits revoques en direct ! Ejection.");
+      console.warn('[SOCKET] Droits revoques en direct ! Ejection.');
       dispatch(logout());
     };
 
     const handleNewOrder = async (data) => {
-      console.info("[SOCKET] Nouvelle commande recue:", data);
+      console.info('[SOCKET] Nouvelle commande recue:', data);
       dispatch(apiSlice.util.invalidateTags(['Order']));
       dispatch(showSuccessToast({
-        title: "Nouvelle commande",
+        title: 'Nouvelle commande',
         message: `Commande #${data.orderId?.slice(-6)} recue.`
       }));
 
       try {
         playSound('new_order');
       } catch (err) {
-        console.warn("[SOCKET] Echec lecture son nouvelle commande:", err);
+        console.warn('[SOCKET] Echec lecture son nouvelle commande:', err);
       }
     };
 
     const handleNotificationReceived = (data) => {
-      console.info("[SOCKET] Notification recue:", data);
+      console.info('[SOCKET] Notification recue:', data);
       dispatch(apiSlice.util.invalidateTags(['Notification']));
+    };
+
+    const handleLedgerUpdated = () => {
+      dispatch(apiSlice.util.invalidateTags(['Ledger', 'Order', 'User']));
     };
 
     socketService.on('PROMO_MODE_CHANGED', handlePromoModeChange);
@@ -98,6 +102,7 @@ const useSocketEvents = () => {
     socketService.on('force_logout', handleForceLogout);
     socketService.on('new_order', handleNewOrder);
     socketService.on('notification_received', handleNotificationReceived);
+    socketService.on('ledger_updated', handleLedgerUpdated);
 
     return () => {
       socketService.off('PROMO_MODE_CHANGED', handlePromoModeChange);
@@ -111,6 +116,7 @@ const useSocketEvents = () => {
       socketService.off('force_logout', handleForceLogout);
       socketService.off('new_order', handleNewOrder);
       socketService.off('notification_received', handleNotificationReceived);
+      socketService.off('ledger_updated', handleLedgerUpdated);
     };
   }, [isAuthenticated, dispatch]);
 

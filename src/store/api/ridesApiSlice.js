@@ -6,7 +6,6 @@ import { apiSlice } from '../slices/apiSlice';
 
 export const ridesApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
-    
     requestRide: builder.mutation({
       query: (data) => ({
         url: '/rides/request',
@@ -15,7 +14,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Ride'],
     }),
-    
+
     lockRide: builder.mutation({
       query: (data) => ({
         url: '/rides/lock',
@@ -24,7 +23,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Ride'],
     }),
-    
+
     submitPrice: builder.mutation({
       query: (data) => ({
         url: '/rides/propose',
@@ -33,7 +32,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Ride'],
     }),
-    
+
     finalizeRide: builder.mutation({
       query: (data) => ({
         url: '/rides/finalize',
@@ -66,7 +65,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       },
       invalidatesTags: ['Ride'],
     }),
-    
+
     startRide: builder.mutation({
       query: (data) => ({
         url: '/rides/start',
@@ -89,14 +88,22 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       },
       invalidatesTags: ['Ride'],
     }),
-    
+
     completeRide: builder.mutation({
       query: (data) => ({
         url: '/rides/complete',
         method: 'POST',
         body: data,
       }),
-      async onQueryStarted({ rideId }, { dispatch, queryFulfilled }) {
+      async onQueryStarted({ rideId, deliveryCode }, { dispatch, queryFulfilled }) {
+        if (deliveryCode) {
+          try {
+            await queryFulfilled;
+          } catch {
+            // Pas de patch optimiste lorsqu'un code client doit être vérifié
+          }
+          return;
+        }
         const patchResult = dispatch(
           ridesApiSlice.util.updateQueryData('getCurrentRide', undefined, (draft) => {
             if (draft && (draft._id === rideId || draft.id === rideId || draft.rideId === rideId)) {
@@ -110,7 +117,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
           patchResult.undo();
         }
       },
-      invalidatesTags: ['Ride'],
+      invalidatesTags: ['Ride', 'User', 'Ledger', 'Order'],
     }),
 
     emergencyCancelRide: builder.mutation({
@@ -129,7 +136,7 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Ride'],
     }),
-    
+
     rateRide: builder.mutation({
       query: ({ rideId, rating, comment }) => ({
         url: `/rides/${rideId}/rate`,
@@ -137,13 +144,12 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
         body: { rating, comment },
       }),
     }),
-    
+
     getRideHistory: builder.query({
       query: ({ page = 1, limit = 20 }) => `/rides/history?page=${page}&limit=${limit}`,
       providesTags: ['Ride'],
     }),
 
-    // 🚀 AJOUT SENIOR : La mutation pour masquer la course
     hideFromHistory: builder.mutation({
       query: (rideId) => ({
         url: `/rides/${rideId}/history`,
@@ -158,12 +164,20 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      async onQueryStarted({ rideId, sellerId }, { dispatch, queryFulfilled }) {
+      async onQueryStarted({ rideId, sellerId, pickupCode }, { dispatch, queryFulfilled }) {
+        if (pickupCode) {
+          try {
+            await queryFulfilled;
+          } catch {
+            // Pas de patch optimiste si le code de prise en charge doit être vérifié
+          }
+          return;
+        }
         const patchResult = dispatch(
           ridesApiSlice.util.updateQueryData('getCurrentRide', undefined, (draft) => {
             if (draft && (draft._id === rideId || draft.id === rideId || draft.rideId === rideId)) {
               if (draft.collectionPoints) {
-                const point = draft.collectionPoints.find(p => (p.seller?._id || p.seller || p.sellerId) === sellerId);
+                const point = draft.collectionPoints.find((p) => (p.seller?._id || p.seller || p.sellerId) === sellerId);
                 if (point) {
                   point.isCollected = true;
                 }
@@ -177,9 +191,9 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
           patchResult.undo();
         }
       },
-      invalidatesTags: ['Ride'],
+      invalidatesTags: ['Ride', 'Order'],
     }),
-    
+
     getCurrentRide: builder.query({
       query: () => '/rides/current',
       providesTags: ['Ride'],
@@ -189,9 +203,9 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
       query: (rideId) => `/rides/${rideId}`,
       providesTags: ['Ride'],
     }),
-    
+
     estimateRide: builder.query({
-      query: ({ pickupLat, pickupLng, dropoffLat, dropoffLng }) => 
+      query: ({ pickupLat, pickupLng, dropoffLat, dropoffLng }) =>
         `/rides/estimate?pickupLat=${pickupLat}&pickupLng=${pickupLng}&dropoffLat=${dropoffLat}&dropoffLng=${dropoffLng}`,
     }),
   }),
@@ -210,7 +224,7 @@ export const {
   useCancelRideMutation,
   useRateRideMutation,
   useGetRideHistoryQuery,
-  useHideFromHistoryMutation, // <-- 🚀 EXPORT AJOUTÉ ICI
+  useHideFromHistoryMutation,
   useCollectPointMutation,
   useGetCurrentRideQuery,
   useGetRideByIdQuery,

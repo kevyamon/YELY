@@ -68,6 +68,8 @@ const useDriverLifecycle = ({
 
   const [currentAddress, setCurrentAddress] = useState('Recherche GPS...');
   const [isArrivalModalVisible, setIsArrivalModalVisible] = useState(false);
+  const [deliveryCodeError, setDeliveryCodeError] = useState('');
+  const hasAutoPromptedDeliveryRef = useRef(false);
 
   const [updateAvailability] = useUpdateAvailabilityMutation();
   // Synchronisation de la ref stable à chaque render (sans déclencher d'effet)
@@ -264,7 +266,9 @@ const useDriverLifecycle = ({
     if (!currentRide && !fetchedRideData) {
       isProcessingPickupRef.current = false;
       isProcessingStartRef.current = false;
-      isSubmittingRef.current = false; 
+      isSubmittingRef.current = false;
+      hasAutoPromptedDeliveryRef.current = false;
+      setDeliveryCodeError('');
       setIsArrivalModalVisible(false);
       if (snoozeTimerRef.current) {
         clearTimeout(snoozeTimerRef.current);
@@ -303,7 +307,7 @@ const useDriverLifecycle = ({
     }
   }, [currentRide, fetchedRideData, simulatedLocation, setSimulatedLocation, mapRef]);
 
-  const handleConfirmArrival = async () => {
+  const handleConfirmArrival = async (extraPayload = {}) => {
     if (isSubmittingRef.current) return;
 
     // Protection anti-boucle : cooldown de 5 secondes entre les tentatives de clôture automatique
@@ -327,10 +331,26 @@ const useDriverLifecycle = ({
     }
 
     try {
-      dispatch(updateRideStatus({ status: 'completed' }));
-      setIsArrivalModalVisible(false);
+      if (currentRide.type !== 'DELIVERY') {
+        dispatch(updateRideStatus({ status: 'completed' }));
+        setIsArrivalModalVisible(false);
+      }
 
-      const res = await completeRide({ rideId }).unwrap();
+      const res = await completeRide(
+        currentRide.type === 'DELIVERY'
+          ? {
+              rideId,
+              deliveryCode: extraPayload.deliveryCode,
+              cashConfirmed: !!extraPayload.cashConfirmed,
+            }
+          : { rideId }
+      ).unwrap();
+
+      if (currentRide.type === 'DELIVERY') {
+        setDeliveryCodeError('');
+        setIsArrivalModalVisible(false);
+        dispatch(updateRideStatus({ status: 'completed' }));
+      }
       
       if (res.data && res.data.stats) {
         dispatch(updateUserInfo({ 
@@ -347,7 +367,11 @@ const useDriverLifecycle = ({
       
     } catch (err) {
       dispatch(updateRideStatus({ status: 'in_progress' }));
-      isSubmittingRef.current = false; 
+      if (currentRide.type === 'DELIVERY') {
+        setDeliveryCodeError(err?.data?.message || 'Code client invalide. Vérifiez les 4 chiffres.');
+        setIsArrivalModalVisible(true);
+      }
+      isSubmittingRef.current = false;
       dispatch(showErrorToast({
         title: 'Erreur de cloture',
         message: err?.data?.message || 'Impossible de terminer la course. Veuillez reessayer.',
@@ -392,7 +416,7 @@ const useDriverLifecycle = ({
       }
     }
 
-    if (status === 'arrived' && !isProcessingStartRef.current) {
+    if (status === 'arrived' && !isProcessingStartRef.current && currentRide.type !== 'DELIVERY') {
       const target = currentRide.origin;
       const lat = target?.coordinates?.[1] || target?.latitude;
       const lng = target?.coordinates?.[0] || target?.longitude;
@@ -442,7 +466,14 @@ const useDriverLifecycle = ({
 
         if (distance <= AUTO_COMPLETE_RADIUS_METERS && speed <= AUTO_COMPLETE_SPEED_MS) {
           Vibration.vibrate(200); 
-          handleConfirmArrival();
+          if (currentRide.type === 'DELIVERY') {
+            if (!hasAutoPromptedDeliveryRef.current && !isArrivalModalVisible) {
+              hasAutoPromptedDeliveryRef.current = true;
+              setIsArrivalModalVisible(true);
+            }
+          } else {
+            handleConfirmArrival();
+          }
         }
       }
     }
@@ -464,6 +495,9 @@ const useDriverLifecycle = ({
     isToggling,
     handleToggleAvailability, 
     isArrivalModalVisible,
+    setIsArrivalModalVisible,
+    deliveryCodeError,
+    setDeliveryCodeError,
     isCompletingRide,
     handleConfirmArrival,
     handleSnoozeArrival

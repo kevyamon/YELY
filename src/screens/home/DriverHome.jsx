@@ -14,12 +14,13 @@ import GpsTeleporter from '../../components/debug/GpsTeleporter';
 import MapCard from '../../components/map/MapCard';
 import PoiDetailsModal from '../../components/map/PoiDetailsModal';
 import ArrivalConfirmModal from '../../components/ride/ArrivalConfirmModal';
+import DeliveryCodeModal from '../../components/ride/DeliveryCodeModal';
 import DriverRequestModal from '../../components/ride/DriverRequestModal';
 import DriverRideOverlay from '../../components/ride/DriverRideOverlay';
 import LocationDisclosureModal from '../../components/ride/LocationDisclosureModal';
 import SmartHeader from '../../components/ui/SmartHeader';
 import SmartFooter from '../../components/ui/SmartFooter';
-import { VerificationBanner, SubscriptionBanner } from '../../components/driver/DriverBanners';
+import { VerificationBanner, SubscriptionBanner, LedgerBanner } from '../../components/driver/DriverBanners';
 import IdentityPromptModal from '../../components/driver/IdentityPromptModal';
 
 import useDriverLifecycle from '../../hooks/useDriverLifecycle';
@@ -140,7 +141,7 @@ const DriverHome = ({ navigation, route }) => {
   const effectiveLocation = simulatedLocation || location;
   const isDriverInZone = effectiveLocation ? isLocationInMafereZone(effectiveLocation) : true;
 
-  const { isAvailable, currentAddress, isToggling, handleToggleAvailability, isArrivalModalVisible, isCompletingRide, handleConfirmArrival, handleSnoozeArrival } =
+  const { isAvailable, currentAddress, isToggling, handleToggleAvailability, isArrivalModalVisible, setIsArrivalModalVisible, deliveryCodeError, setDeliveryCodeError, isCompletingRide, handleConfirmArrival, handleSnoozeArrival } =
     useDriverLifecycle({
       user, currentRide, location: effectiveLocation, simulatedLocation, setSimulatedLocation,
       isDriverInZone, mapRef, errorMsg, isRideActive, isDisabled: isSubLoading ? false : isBlocked,
@@ -200,6 +201,7 @@ const DriverHome = ({ navigation, route }) => {
         />
         <SubscriptionBanner isActive={isActive} promoMode={promoMode} isPending={isPending} subStatusRedux={subStatusRedux} navigation={navigation} dispatch={dispatch} />
         <VerificationBanner user={user} navigation={navigation} />
+        <LedgerBanner user={user} navigation={navigation} />
       </View>
 
       <View style={styles.footerWrapper} pointerEvents="box-none" onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
@@ -216,7 +218,24 @@ const DriverHome = ({ navigation, route }) => {
       {!isBlocked && (
         <>
           <DriverRequestModal />
-          <ArrivalConfirmModal visible={isArrivalModalVisible} onConfirm={handleConfirmArrival} onSnooze={handleSnoozeArrival} isLoading={isCompletingRide} />
+          {currentRide?.type === 'DELIVERY' ? (
+            <DeliveryCodeModal
+              visible={isArrivalModalVisible}
+              mode="delivery"
+              targetName={currentRide?.riderName}
+              orderSummary={currentRide?.orderSummary}
+              deliveryPriceFallback={currentRide?.deliveryPrice || currentRide?.price}
+              isLoading={isCompletingRide}
+              externalError={deliveryCodeError}
+              onClose={() => {
+                setDeliveryCodeError('');
+                setIsArrivalModalVisible(false);
+              }}
+              onSubmit={({ code, cashConfirmed }) => handleConfirmArrival({ deliveryCode: code, cashConfirmed })}
+            />
+          ) : (
+            <ArrivalConfirmModal visible={isArrivalModalVisible} onConfirm={handleConfirmArrival} onSnooze={handleSnoozeArrival} isLoading={isCompletingRide} />
+          )}
         </>
       )}
 

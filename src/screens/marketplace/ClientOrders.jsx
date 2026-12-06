@@ -25,6 +25,7 @@ import GlobalSkeleton, { SkeletonBone } from '../../components/ui/GlobalSkeleton
 import socketService from '../../services/socketService';
 import THEME from '../../theme/theme';
 import ExploreMarketplaceButton from '../../components/marketplace/ExploreMarketplaceButton';
+import OrderTrustCodeBadge from '../../components/marketplace/OrderTrustCodeBadge';
 
 const STATUS_MAP = {
   'pending': { label: 'En attente', color: THEME.COLORS.warning, icon: 'clock-outline' },
@@ -235,6 +236,7 @@ const ClientOrders = ({ navigation }) => {
               {item.status !== 'delivered' && item.items.length > 2 && (
                 <Text style={styles.moreItems}>+ {item.items.length - 2} autres articles</Text>
               )}
+              <OrderTrustCodeBadge code={item.deliveryCode} status={item.status} />
             </View>
             <Ionicons name="chevron-forward" size={20} color={THEME.COLORS.textTertiary} />
           </View>
@@ -251,6 +253,16 @@ const ClientOrders = ({ navigation }) => {
   return (
     <ScreenWrapper>
       <MarketplaceDetailsHeader title="Mes commandes" showCart={false} isOverlay={false} />
+
+      <TouchableOpacity
+        style={styles.guideBarBtn}
+        onPress={() => navigation.navigate('DeliveryGuide', { initialRole: 'client' })}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="help-circle-outline" size={16} color={THEME.COLORS.primary} />
+        <Text style={styles.guideBarText}>Comment fonctionne la livraison avec code ?</Text>
+        <Ionicons name="chevron-forward" size={15} color={THEME.COLORS.primary} />
+      </TouchableOpacity>
 
       {/* TABS SELECTOR */}
       <View style={styles.tabsContainer}>
@@ -406,6 +418,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5
   },
   list: { padding: 20 },
+  guideBarBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginHorizontal: 20, marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: THEME.BORDERS.radius.md, backgroundColor: THEME.COLORS.overlay, borderWidth: 1, borderColor: THEME.COLORS.border },
+  guideBarText: { fontSize: 12, fontWeight: 'bold', color: THEME.COLORS.primary },
   orderCard: { padding: 15, marginBottom: 15 },
   cardHeader: { 
     flexDirection: 'row', 

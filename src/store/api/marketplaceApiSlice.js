@@ -89,19 +89,27 @@ export const marketplaceApiSlice = apiSlice.injectEndpoints({
 
     // Ledger
     getMyLedger: builder.query({
-      query: () => '/ledger',
+      query: (status = 'pending') => `/ledger?status=${status}`,
       providesTags: ['Ledger'],
     }),
     getLedgerStats: builder.query({
       query: () => '/ledger/stats',
       providesTags: ['Ledger'],
     }),
+    settleLedgerWithCode: builder.mutation({
+      query: ({ id, settlementCode }) => ({
+        url: `/ledger/${id}/settle`,
+        method: 'PATCH',
+        body: { settlementCode },
+      }),
+      invalidatesTags: ['Ledger', 'Order', 'User'],
+    }),
     clearLedgerEntry: builder.mutation({
       query: (id) => ({
         url: `/ledger/${id}/clear`,
         method: 'PATCH',
       }),
-      invalidatesTags: ['Ledger'],
+      invalidatesTags: ['Ledger', 'Order', 'User'],
     }),
 
     // Bannières
@@ -205,6 +213,7 @@ export const {
   useCancelOrderMutation,
   useGetMyLedgerQuery,
   useGetLedgerStatsQuery,
+  useSettleLedgerWithCodeMutation,
   useClearLedgerEntryMutation,
   useGetBannersQuery,
   useGetAllBannersAdminQuery,

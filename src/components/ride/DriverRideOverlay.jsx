@@ -37,6 +37,8 @@ import THEME from '../../theme/theme';
 import { calculateDistanceInMeters } from '../../utils/distanceUtils';
 import RideRouteDisplay from './RideRouteDisplay';
 import DeliveryCheckpointsCarousel from './DeliveryCheckpointsCarousel';
+import DeliveryCodeModal from './DeliveryCodeModal';
+import DriverDeliveryActionBox from './DriverDeliveryActionBox';
 
 const { width } = Dimensions.get('window');
 
@@ -78,6 +80,13 @@ const DriverRideOverlay = () => {
   const [showNavModal, setShowNavModal] = useState(currentRide?.status === 'accepted');
   const [driverStatus, setDriverStatus] = useState(DRIVER_STATUS.APPROACHING);
   const [isLocked, setIsLocked] = useState(false);
+  const [codeModalState, setCodeModalState] = useState({
+    visible: false,
+    mode: 'pickup',
+    sellerId: null,
+    sellerName: '',
+    error: '',
+  });
 
   const [completeRide, { isLoading: isCompleting }] = useCompleteRideMutation();
   const [collectPoint, { isLoading: isCollectingPoint }] = useCollectPointMutation();
@@ -318,13 +327,54 @@ const DriverRideOverlay = () => {
     }
   };
 
-  const handleCollectPoint = async (sellerId) => {
+  const handleCollectPoint = (sellerId, sellerName = '') => {
+    setCodeModalState({
+      visible: true,
+      mode: 'pickup',
+      sellerId,
+      sellerName,
+      error: '',
+    });
+  };
+
+  const handleCodeModalSubmit = async ({ code, cashConfirmed }) => {
+    const rideId = currentRide._id || currentRide.id || currentRide.rideId;
+    if (codeModalState.mode === 'pickup') {
+      try {
+        await collectPoint({
+          rideId,
+          sellerId: codeModalState.sellerId,
+          pickupCode: code,
+        }).unwrap();
+        setCodeModalState({ visible: false, mode: 'pickup', sellerId: null, sellerName: '', error: '' });
+        dispatch(showSuccessToast({ title: 'Colis récupéré', message: 'Code validé ! En route vers le client.' }));
+      } catch (err) {
+        setCodeModalState((prev) => ({
+          ...prev,
+          error: err?.data?.message || 'Code de prise en charge invalide.',
+        }));
+      }
+      return;
+    }
+
+    if (isCompleting) return;
     try {
-      const rideId = currentRide._id || currentRide.id || currentRide.rideId;
-      await collectPoint({ rideId, sellerId }).unwrap();
-      dispatch(showSuccessToast({ title: 'Collecte validée', message: 'Le point de retrait a été marqué comme collecté.' }));
+      const res = await completeRide({ rideId, deliveryCode: code, cashConfirmed }).unwrap();
+      setCodeModalState({ visible: false, mode: 'delivery', sellerId: null, sellerName: '', error: '' });
+      dispatch(updateRideStatus({ status: 'completed' }));
+      if (res.data && res.data.stats) {
+        dispatch(updateUserInfo({
+          totalRides: res.data.stats.totalRides,
+          totalEarnings: res.data.stats.totalEarnings,
+          rating: res.data.stats.rating
+        }));
+      }
+      dispatch(showSuccessToast({ title: 'Livraison confirmée', message: 'Code client validé et gains crédités.' }));
     } catch (err) {
-      dispatch(showErrorToast({ title: 'Erreur', message: err?.data?.message || 'Impossible de valider la collecte.' }));
+      setCodeModalState((prev) => ({
+        ...prev,
+        error: err?.data?.message || 'Code client invalide. Vérifiez les 4 chiffres.',
+      }));
     }
   };
 
@@ -359,6 +409,18 @@ const DriverRideOverlay = () => {
           </View>
         </View>
       </Modal>
+
+      <DeliveryCodeModal
+        visible={codeModalState.visible}
+        mode={codeModalState.mode}
+        targetName={codeModalState.sellerName || contactTarget?.name}
+        orderSummary={currentRide?.orderSummary}
+        deliveryPriceFallback={currentRide?.deliveryPrice || currentRide?.price}
+        isLoading={isCollectingPoint || isCompleting}
+        externalError={codeModalState.error}
+        onClose={() => setCodeModalState((prev) => ({ ...prev, visible: false, error: '' }))}
+        onSubmit={handleCodeModalSubmit}
+      />
 
       <Animated.View 
         style={[styles.container, { paddingBottom: insets.bottom + 10 }, animatedStyle]}
@@ -453,6 +515,18 @@ const DriverRideOverlay = () => {
           </View>
         </View>
 
+        {isDelivery && (
+          <DriverDeliveryActionBox
+            orderSummary={currentRide.orderSummary}
+            deliveryPriceFallback={currentRide.deliveryPrice || currentRide.price}
+            isOngoing={isOngoing}
+            onOpenDeliveryCode={() =>
+              setCodeModalState({ visible: true, mode: 'delivery', sellerId: null, sellerName: '', error: '' })
+            }
+            onOpenGuide={() => navigation.navigate('DeliveryGuide', { initialRole: 'driver' })}
+          />
+        )}
+
         {isDelivery && !isOngoing && (
           <DeliveryCheckpointsCarousel
             collectionPoints={currentRide.collectionPoints}
@@ -477,7 +551,7 @@ const DriverRideOverlay = () => {
             </TouchableOpacity>
           )}
 
-          {isOngoing && distanceToTarget <= 150 ? (
+          {!isDelivery && isOngoing && distanceToTarget <= 150 ? (
             <>
               <Animated.View style={[styles.passiveStatusContainer, styles.passiveStatusFinishing, pulseStyle]}>
                 <Ionicons name="flag" size={24} color={THEME.COLORS.danger} style={{ marginBottom: 4 }} />

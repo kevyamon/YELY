@@ -25,7 +25,7 @@ const LedgerHistory = ({ navigation }) => {
   const isDarkMode = colorScheme === 'dark';
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
-  const { data, isLoading, refetch } = useGetMyLedgerQuery();
+  const { data, isLoading, refetch } = useGetMyLedgerQuery('all');
   const [clearEntry, { isLoading: isClearing }] = useClearLedgerEntryMutation();
   const [confirmData, setConfirmData] = React.useState({ visible: false, entryId: null, amount: 0 });
 
@@ -65,10 +65,25 @@ const LedgerHistory = ({ navigation }) => {
           <View style={styles.avatar}>
             <MaterialCommunityIcons name="account" size={20} color={THEME.COLORS.primary} />
           </View>
-          <Text style={styles.driverName}>{item.driver?.name || 'Livreur'}</Text>
+          <View>
+            <Text style={styles.driverName}>{item.driver?.name || 'Livreur'}</Text>
+            {item.order?._id ? (
+              <Text style={styles.date}>Commande #{item.order._id.toString().slice(-6).toUpperCase()}</Text>
+            ) : null}
+          </View>
         </View>
-        <Text style={styles.amount}>{item.amount} FCFA</Text>
+        <Text style={styles.amount}>{item.amount.toLocaleString()} FCFA</Text>
       </View>
+
+      {item.status === 'pending' && item.settlementCode ? (
+        <View style={styles.codeNoticeBox}>
+          <Text style={styles.codeNoticeLabel}>Code de reversement à donner au livreur :</Text>
+          <Text style={styles.codeNoticeDigits}>{item.settlementCode}</Text>
+          <Text style={styles.codeNoticeHint}>
+            Ne donnez ce code qu’après avoir reçu les {item.amount.toLocaleString()} FCFA en main propre.
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.entryFooter}>
         <View>
@@ -86,7 +101,7 @@ const LedgerHistory = ({ navigation }) => {
             onPress={() => handleClearPayment(item._id, item.amount)}
             disabled={isClearing}
           >
-            <Text style={styles.actionBtnText}>Reçu</Text>
+            <Text style={styles.actionBtnText}>Valider sans code</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -102,7 +117,12 @@ const LedgerHistory = ({ navigation }) => {
           <MaterialCommunityIcons name="arrow-left" size={24} color={THEME.COLORS.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.title}>Journal de Caisse</Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity
+          onPress={() => navigation.navigate('DeliveryGuide', { initialRole: 'seller' })}
+          style={styles.backBtn}
+        >
+          <MaterialCommunityIcons name="help-circle-outline" size={22} color={THEME.COLORS.primary} />
+        </TouchableOpacity>
       </View>
 
       {isLoading ? (
@@ -262,7 +282,34 @@ const styles = StyleSheet.create({
   emptyText: {
     color: THEME.COLORS.textTertiary,
     marginTop: THEME.SPACING.lg,
-  }
+  },
+  codeNoticeBox: {
+    backgroundColor: `${THEME.COLORS.primary}15`,
+    borderWidth: 1,
+    borderColor: `${THEME.COLORS.primary}50`,
+    borderRadius: THEME.BORDERS.radius.md,
+    padding: THEME.SPACING.md,
+    marginBottom: THEME.SPACING.md,
+    alignItems: 'center',
+  },
+  codeNoticeLabel: {
+    fontSize: THEME.FONTS.sizes.caption,
+    fontWeight: THEME.FONTS.weights.bold,
+    color: THEME.COLORS.primary,
+    textAlign: 'center',
+  },
+  codeNoticeDigits: {
+    fontSize: 24,
+    fontWeight: THEME.FONTS.weights.bold,
+    color: THEME.COLORS.textPrimary,
+    letterSpacing: 8,
+    marginVertical: 4,
+  },
+  codeNoticeHint: {
+    fontSize: THEME.FONTS.sizes.micro,
+    color: THEME.COLORS.textSecondary,
+    textAlign: 'center',
+  },
 });
 
 export default LedgerHistory;
