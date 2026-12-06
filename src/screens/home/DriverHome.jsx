@@ -22,6 +22,7 @@ import SmartHeader from '../../components/ui/SmartHeader';
 import SmartFooter from '../../components/ui/SmartFooter';
 import { VerificationBanner, SubscriptionBanner, LedgerBanner } from '../../components/driver/DriverBanners';
 import IdentityPromptModal from '../../components/driver/IdentityPromptModal';
+import VehicleTypeModal from '../../components/driver/VehicleTypeModal';
 
 import useDriverLifecycle from '../../hooks/useDriverLifecycle';
 import useDriverMapFeatures from '../../hooks/useDriverMapFeatures';
@@ -123,12 +124,18 @@ const DriverHome = ({ navigation, route }) => {
 
   const isPostPaymentReturn = route?.params?.payment === 'success' || route?.params?.status === 'success';
 
+  const needsVehicleType = Boolean(
+    user &&
+      (!user?.vehicle?.type ||
+        !['tvs', 'apsonic', 'salonie'].includes(String(user.vehicle.type).toLowerCase()))
+  );
+
   useEffect(() => {
-    if (promoMode === null || isSubLoading || isPostPaymentReturn) return;
+    if (promoMode === null || isSubLoading || isPostPaymentReturn || needsVehicleType) return;
     if (isFocused && !isSubscriptionModalDismissed && isSubscriptionBlocked && !isPending && !isActive) {
       navigation.navigate(subStatusRedux?.isRejected ? 'PaymentFailure' : 'Subscription');
     }
-  }, [isFocused, isSubscriptionBlocked, isPending, isActive, subStatusRedux?.isRejected, isSubscriptionModalDismissed, promoMode, isSubLoading, navigation, isPostPaymentReturn]);
+  }, [isFocused, isSubscriptionBlocked, isPending, isActive, subStatusRedux?.isRejected, isSubscriptionModalDismissed, promoMode, isSubLoading, navigation, isPostPaymentReturn, needsVehicleType]);
 
   useEffect(() => {
     if (isFocused) {
@@ -170,7 +177,7 @@ const DriverHome = ({ navigation, route }) => {
 
   const isIdentityPromptVisible =
     isFocused && !isRideActive && !isIdentityPromptDismissed && (isActive || promoMode?.isActive) &&
-    Number(user?.totalRides || 0) >= 2 && (user?.verificationStatus === 'none' || !user?.verificationStatus || user?.verificationStatus === 'rejected');
+    !needsVehicleType && Number(user?.totalRides || 0) >= 2 && (user?.verificationStatus === 'none' || !user?.verificationStatus || user?.verificationStatus === 'rejected');
 
   const { mapMarkers, mapTopPadding, mapBottomPadding } = useDriverMapFeatures(currentRide, isRideActive, headerHeight, footerHeight);
 
@@ -248,6 +255,10 @@ const DriverHome = ({ navigation, route }) => {
           navigation.navigate('Profile');
         }}
         onDismiss={() => setIsIdentityPromptDismissed(true)}
+      />
+      <VehicleTypeModal
+        visible={isFocused && !isRideActive && needsVehicleType}
+        user={user}
       />
     </View>
   );

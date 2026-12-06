@@ -207,7 +207,10 @@ const ProfileScreen = ({ navigation }) => {
       const cleanPhone = `${COUNTRY_CODE}${form.phone.replace(/\s/g, '')}`;
       const payload = { name: form.name, phone: cleanPhone };
       if (isDriver) {
+        const chosenType = form.vehicleType || currentUser?.vehicle?.type || 'tvs';
         payload.vehicle = {
+          type: chosenType,
+          model: chosenType === 'apsonic' ? 'Apsonic' : 'TVS',
           color: form.vehicleColor?.trim() || '',
           plate: form.vehiclePlate?.trim() || '',
         };
