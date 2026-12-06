@@ -17,7 +17,7 @@ import {
   Dimensions
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import * as Location from 'expo-location';
 
 import THEME from '../../theme/theme';
@@ -34,6 +34,7 @@ const { height: screenHeight } = Dimensions.get('window');
 
 const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) => {
   const dispatch = useDispatch();
+  const userPhone = useSelector((state) => state.auth?.user?.phone);
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
   const mapRef = useRef(null);
@@ -138,50 +139,101 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
     }
   }, []);
 
+  // Helper avec timeout pour éviter le blocage infini en intérieur
+  const getPositionWithTimeout = (accuracy, timeoutMs) =>
+    Promise.race([
+      Location.getCurrentPositionAsync({ accuracy }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('GPS_TIMEOUT')), timeoutMs)
+      ),
+    ]);
+
   // Détection GPS "Ma position actuelle"
   const handleGPSLocation = async () => {
     setIsLocatingGPS(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!servicesEnabled) {
+        dispatch(showToast({
+          type: 'warning',
+          title: 'GPS désactivé',
+          message: 'Veuillez activer la localisation (GPS) dans les paramètres de votre téléphone.'
+        }));
+        return;
+      }
+
+      let { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        const req = await Location.requestForegroundPermissionsAsync();
+        status = req.status;
+      }
+
       if (status !== 'granted') {
         dispatch(showToast({
           type: 'warning',
           title: 'Permission GPS',
           message: 'L\'accès à la position a été refusé. Veuillez activer les permissions GPS.'
         }));
-        setIsLocatingGPS(false);
         return;
       }
 
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Highest
-      });
+      // Acquisition progressive : High -> Balanced -> Low -> Dernière position connue
+      let loc = null;
+      try {
+        loc = await getPositionWithTimeout(Location.Accuracy.High, 8000);
+      } catch {
+        try {
+          loc = await getPositionWithTimeout(Location.Accuracy.Balanced, 6000);
+        } catch {
+          try {
+            loc = await getPositionWithTimeout(Location.Accuracy.Low, 4000);
+          } catch {
+            loc = await Location.getLastKnownPositionAsync({ maxAge: 600000 });
+          }
+        }
+      }
+
+      if (!loc?.coords) {
+        dispatch(showErrorToast({
+          title: 'Signal GPS introuvable',
+          message: 'Impossible de capter votre position. Placez le repère manuellement sur la carte.'
+        }));
+        return;
+      }
 
       const coords = {
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude
       };
 
-      if (!isLocationInMafereZone(coords)) {
+      if (!isLocationInMafereZone(coords, userPhone)) {
         dispatch(showErrorToast({
           title: 'Hors Zone',
           message: 'Votre position actuelle se trouve en dehors de la zone de service Yély.'
         }));
-        setIsLocatingGPS(false);
         return;
       }
 
+      // Débloquer immédiatement le bouton Confirmer avec l'adresse de base
       setSelectedCoords(coords);
-      
-      if (mapRef.current) {
+      setResolvedAddress(MapService.getFastBaseAddress(coords.latitude, coords.longitude));
+
+      if (mapRef.current?.animateToRegion) {
         mapRef.current.animateToRegion(coords, 800);
       }
 
-      // Géocodage inversé pour un rendu optimal
+      // Affinage du géocodage inversé sans jamais bloquer les coordonnées acquises
       setIsResolvingAddress(true);
-      const addr = await MapService.getAddressFromCoordinates(coords.latitude, coords.longitude);
-      setResolvedAddress(addr);
-
+      try {
+        const addr = await MapService.getAddressFromCoordinates(coords.latitude, coords.longitude);
+        if (addr && addr.trim()) {
+          setResolvedAddress(addr);
+        }
+      } catch (geoErr) {
+        console.warn('[ShopLocationModal] Reverse geocode error:', geoErr);
+      } finally {
+        setIsResolvingAddress(false);
+      }
     } catch (err) {
       console.warn('[ShopLocationModal] GPS error:', err);
       dispatch(showErrorToast({
@@ -360,8 +412,20 @@ const ShopLocationModal = ({ visible, onClose, initialCoords, initialAddress }) 
             disabled={isLocatingGPS || isSaving}
             activeOpacity={0.8}
           >
-            <Ionicons name="navigate" size={16} color={THEME.COLORS.champagneGold} style={{ marginRight: 6 }} />
-            <Text style={styles.gpsBtnText} numberOfLines={1}>Position GPS</Text>
+            {isLocatingGPS ? (
+              <ActivityIndicator size="small" color={THEME.COLORS.champagneGold} style={{ marginRight: 5 }} />
+            ) : (
+              <Ionicons name="navigate" size={14} color={THEME.COLORS.champagneGold} style={{ marginRight: 4 }} />
+            )}
+            <Text
+              style={styles.gpsBtnText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              ellipsizeMode="tail"
+            >
+              Ma position actuelle
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -560,13 +624,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: THEME.COLORS.champagneGold,
     borderRadius: 14,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
   },
   gpsBtnText: {
     color: THEME.COLORS.champagneGold,
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: 12,
     textAlign: 'center',
+    flexShrink: 1,
   },
   confirmBtn: {
     flex: 1,
