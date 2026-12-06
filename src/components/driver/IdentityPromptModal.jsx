@@ -31,16 +31,16 @@ const IdentityPromptModal = ({
             />
           </View>
 
-          <Text style={styles.title}>Vérification d'Identité Requise</Text>
+          <Text style={styles.title}>Complétez votre profil partenaire</Text>
 
           <Text style={styles.description}>
-            Pour pouvoir passer en ligne et commencer à recevoir des courses à Maféré, vous devez obligatoirement soumettre vos pièces d'identité et les informations de votre tricycle.
+            Bravo pour vos premières courses ! Pour rassurer encore plus vos passagers et obtenir le badge « Profil vérifié », pensez à soumettre vos pièces et les informations de votre engin.
           </Text>
 
           <View style={styles.infoBadge}>
             <Ionicons name="information-circle-outline" size={18} color={THEME.COLORS.champagneGold} style={styles.badgeIcon} />
             <Text style={styles.badgeText}>
-              Validation rapide par l'administration Yély.
+              Recommandation facultative — vous pouvez continuer à rouler librement.
             </Text>
           </View>
 
@@ -49,8 +49,8 @@ const IdentityPromptModal = ({
             onPress={onVerifyPress}
             activeOpacity={0.85}
           >
-            <Ionicons name="document-text-outline" size={18} color="#121418" style={styles.buttonIcon} />
-            <Text style={styles.primaryButtonText}>Vérifier mon identité</Text>
+            <Ionicons name="document-text-outline" size={18} color={THEME.PALETTE.pureBlack} style={styles.buttonIcon} />
+            <Text style={styles.primaryButtonText}>Compléter mon profil</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

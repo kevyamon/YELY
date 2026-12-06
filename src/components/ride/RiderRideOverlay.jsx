@@ -210,8 +210,17 @@ const RiderRideOverlay = () => {
 
   const driverAvatar = currentRide.driverProfilePicture || currentRide.driverAvatar || currentRide.driver?.profilePicture || currentRide.driver?.avatar;
   const driverName = currentRide.driverName || currentRide.driver?.name || 'Chauffeur Assigne';
-  const hasPlate = !!(currentRide?.vehicle?.plate && currentRide?.vehicle?.plate !== 'NON SPECIFIE');
-  const hasModel = !!(currentRide?.vehicle?.model && currentRide?.vehicle?.model !== 'Vehicule');
+  const vehicleObj = currentRide?.vehicle || currentRide?.driver?.vehicle || {};
+  const driverVerificationStatus = currentRide?.driverVerificationStatus || currentRide?.driver?.verificationStatus || 'none';
+  const isDriverVerified = driverVerificationStatus === 'approved';
+  const hasPlate = !!(vehicleObj?.plate && vehicleObj.plate !== 'NON SPECIFIE' && String(vehicleObj.plate).trim() !== '');
+  const rawModel = vehicleObj?.model && vehicleObj.model !== 'Vehicule' ? String(vehicleObj.model).trim() : '';
+  const rawType = vehicleObj?.type ? String(vehicleObj.type).toUpperCase() : '';
+  const modelLabel = rawModel || rawType;
+  const colorLabel = vehicleObj?.color ? String(vehicleObj.color).trim() : '';
+  const compactVehicleText = modelLabel && colorLabel ? `${modelLabel} • ${colorLabel}` : colorLabel ? `Tricycle • ${colorLabel}` : modelLabel || 'Tricycle partenaire Yély';
+  const detailVehicleText = modelLabel && colorLabel ? `${modelLabel} (${colorLabel})` : colorLabel ? `Tricycle (${colorLabel})` : modelLabel || 'Tricycle partenaire Yély';
+  const hasModel = !!modelLabel;
 
   return (
     <>
@@ -277,21 +286,22 @@ const RiderRideOverlay = () => {
           onPress={() => setIsProfileVisible(true)}
           activeOpacity={0.8}
         >
-          <Text style={styles.driverName} numberOfLines={1}>
-            {driverName}
-          </Text>
+          <View style={styles.driverNameRow}>
+            <Text style={styles.driverName} numberOfLines={1}>{driverName}</Text>
+            {isDriverVerified && <Ionicons name="checkmark-circle" size={16} color={THEME.COLORS.success} style={{ marginLeft: 5, marginBottom: 3 }} />}
+          </View>
           <View style={styles.vehicleCompactRow}>
             {hasPlate ? (
               <View style={styles.plateMiniBadge}>
-                <Text style={styles.plateMiniText}>{currentRide?.vehicle?.plate}</Text>
+                <Text style={styles.plateMiniText}>{vehicleObj.plate}</Text>
               </View>
             ) : (
-              <View style={[styles.plateMiniBadge, styles.plateMiniBadgeMissing]}>
-                <Text style={[styles.plateMiniText, styles.plateMiniTextMissing]}>SANS PLAQUE</Text>
+              <View style={[styles.plateMiniBadge, styles.plateMiniBadgePending]}>
+                <Text style={[styles.plateMiniText, styles.plateMiniTextPending]}>En vérification</Text>
               </View>
             )}
             <Text style={styles.vehicleMiniModel} numberOfLines={1}>
-              {hasModel ? `${currentRide?.vehicle?.model} • ${currentRide?.vehicle?.color || 'N/A'}` : 'Modèle non renseigné'}
+              {compactVehicleText}
             </Text>
           </View>
         </TouchableOpacity>
@@ -358,9 +368,9 @@ const RiderRideOverlay = () => {
           
           <Text style={styles.profileName}>{driverName}</Text>
           
-          <View style={styles.profileVerifyBadge}>
-            <Ionicons name="checkmark-circle" size={16} color={THEME.COLORS.success} style={{ marginRight: 6 }} />
-            <Text style={styles.profileVerifyText}>Chauffeur vérifié</Text>
+          <View style={[styles.profileVerifyBadge, !isDriverVerified && styles.profileVerifyBadgePending]}>
+            <Ionicons name={isDriverVerified ? 'checkmark-circle' : 'shield-checkmark-outline'} size={16} color={isDriverVerified ? THEME.COLORS.success : THEME.COLORS.champagneGold} style={{ marginRight: 6 }} />
+            <Text style={[styles.profileVerifyText, !isDriverVerified && styles.profileVerifyTextPending]}>{isDriverVerified ? 'Profil vérifié' : 'Partenaire actif • En vérification'}</Text>
           </View>
 
           <View style={styles.profileDivider} />
@@ -370,11 +380,7 @@ const RiderRideOverlay = () => {
             <View style={styles.profileDetailTexts}>
               <Text style={styles.profileDetailLabel}>Modèle de véhicule</Text>
               <Text style={styles.profileDetailVal}>
-                {hasModel ? (
-                  `${currentRide?.vehicle?.model} (${currentRide?.vehicle?.color || 'Couleur non renseignée'})`
-                ) : (
-                  'Modèle non renseigné'
-                )}
+                {detailVehicleText}
               </Text>
             </View>
           </View>
@@ -386,13 +392,13 @@ const RiderRideOverlay = () => {
               {hasPlate ? (
                 <View style={styles.profilePlateBadge}>
                   <Text style={styles.profilePlateText}>
-                    {currentRide?.vehicle?.plate}
+                    {vehicleObj.plate}
                   </Text>
                 </View>
               ) : (
-                <View style={[styles.profilePlateBadge, styles.profilePlateBadgeMissing]}>
-                  <Text style={[styles.profilePlateText, styles.profilePlateTextMissing]}>
-                    PLAQUE NON RENSEIGNÉE
+                <View style={[styles.profilePlateBadge, styles.profilePlateBadgePending]}>
+                  <Text style={[styles.profilePlateText, styles.profilePlateTextPending]}>
+                    Contrôle d'immatriculation en cours par Yély
                   </Text>
                 </View>
               )}
@@ -441,12 +447,13 @@ const styles = StyleSheet.create({
   avatarPlaceholder: { width: 60, height: 60, borderRadius: 30, backgroundColor: THEME.COLORS.glassDark, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: THEME.COLORS.champagneGold, overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%', borderRadius: 30 },
   driverDetails: { flex: 1, marginLeft: THEME.SPACING.md },
-  driverName: { fontSize: 18, fontWeight: 'bold', color: THEME.COLORS.textPrimary, marginBottom: 4 },
+  driverNameRow: { flexDirection: 'row', alignItems: 'center' },
+  driverName: { fontSize: 18, fontWeight: 'bold', color: THEME.COLORS.textPrimary, marginBottom: 4, flexShrink: 1 },
   vehicleCompactRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2, maxWidth: '95%' },
   plateMiniBadge: { backgroundColor: '#FFFFFF', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: THEME.COLORS.champagneGold, marginRight: 6 },
   plateMiniText: { color: '#000000', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
-  plateMiniBadgeMissing: { backgroundColor: 'rgba(231, 76, 60, 0.1)', borderColor: THEME.COLORS.danger },
-  plateMiniTextMissing: { color: THEME.COLORS.danger },
+  plateMiniBadgePending: { backgroundColor: 'rgba(212, 175, 55, 0.14)', borderColor: THEME.COLORS.champagneGold },
+  plateMiniTextPending: { color: THEME.COLORS.champagneGold },
   vehicleMiniModel: { fontSize: 11, color: THEME.COLORS.textSecondary, fontWeight: '600', flexShrink: 1 },
   callButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: THEME.COLORS.success, justifyContent: 'center', alignItems: 'center' },
   topActionsGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -598,11 +605,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(46, 204, 113, 0.2)',
     marginBottom: THEME.SPACING.xl,
   },
-  profileVerifyText: {
-    fontSize: 12,
-    color: THEME.COLORS.success,
-    fontWeight: '800',
-  },
+  profileVerifyText: { fontSize: 12, color: THEME.COLORS.success, fontWeight: '800' },
+  profileVerifyBadgePending: { backgroundColor: 'rgba(212, 175, 55, 0.12)', borderColor: 'rgba(212, 175, 55, 0.3)' },
+  profileVerifyTextPending: { color: THEME.COLORS.champagneGold },
   profileDivider: {
     width: '100%',
     height: 1,
@@ -652,16 +657,8 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.5,
   },
-  profilePlateBadgeMissing: {
-    backgroundColor: 'rgba(231, 76, 60, 0.1)',
-    borderColor: THEME.COLORS.danger,
-    borderWidth: 1.5,
-  },
-  profilePlateTextMissing: {
-    color: THEME.COLORS.danger,
-    fontSize: 13,
-    fontWeight: '800',
-  },
+  profilePlateBadgePending: { backgroundColor: 'rgba(212, 175, 55, 0.12)', borderColor: THEME.COLORS.champagneGold, borderWidth: 1.5 },
+  profilePlateTextPending: { color: THEME.COLORS.champagneGold, fontSize: 13, fontWeight: '800' },
   profileOkButton: {
     backgroundColor: THEME.COLORS.champagneGold,
     width: '100%',

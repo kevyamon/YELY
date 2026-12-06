@@ -6,22 +6,22 @@ import THEME from '../../theme/theme';
 
 export const VerificationBanner = ({ user, navigation }) => {
   const status = user?.verificationStatus || 'none';
+  const totalRides = Number(user?.totalRides || 0);
+
   if (status === 'approved') return null;
+  if (totalRides < 2 && status !== 'pending') return null;
 
   let bannerStyle = styles.bannerPending;
-  let iconName = 'warning-outline';
-  let text = "Pièces d'identité requises. [Vérifier]";
-  let textColor = THEME.COLORS.textInverse;
+  let iconName = 'shield-checkmark-outline';
+  let text = 'Obtenez le badge Profil vérifié en complétant votre dossier. [Compléter]';
+  const textColor = THEME.COLORS.textInverse;
 
   if (status === 'rejected') {
-    bannerStyle = styles.bannerBlocked;
-    iconName = 'alert-circle-outline';
-    text = `Vérification rejetée : ${user?.rejectionReason || 'Documents non conformes'}. [Vérifier]`;
-    textColor = THEME.COLORS.moonlightWhite;
+    iconName = 'information-circle-outline';
+    text = `Dossier à mettre à jour pour le badge vérifié (${user?.rejectionReason || 'pièces à revoir'}). [Mettre à jour]`;
   } else if (status === 'pending') {
-    bannerStyle = styles.bannerPending;
     iconName = 'time-outline';
-    text = 'Vérification en cours de traitement...';
+    text = 'Vérification en cours de traitement par Yély...';
   }
 
   return (

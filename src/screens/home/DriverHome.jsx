@@ -109,9 +109,9 @@ const DriverHome = ({ navigation, route }) => {
     const isLocallyActive = user?.subscription?.isActive === true;
     const isActive = apiSubStatus.isActive === true || isLocallyActive === true || subStatusRedux?.isActive === true;
     const isPending = apiSubStatus.isPending === true || subStatusRedux?.isPending === true;
-    const isBlockedByVerification = user?.verificationStatus !== 'approved';
+    const isBlockedByVerification = false;
     const isSubscriptionBlocked = !isActive && !promoMode?.isActive;
-    const isBlocked = !isRideActive && (isSubscriptionBlocked || isBlockedByVerification);
+    const isBlocked = !isRideActive && isSubscriptionBlocked;
     return { isActive, isPending, isSubscriptionBlocked, isBlocked, isBlockedByVerification };
   }, [subscriptionData, user?.subscription?.isActive, user?.verificationStatus, subStatusRedux, promoMode, isRideActive]);
 
@@ -170,7 +170,7 @@ const DriverHome = ({ navigation, route }) => {
 
   const isIdentityPromptVisible =
     isFocused && !isRideActive && !isIdentityPromptDismissed && (isActive || promoMode?.isActive) &&
-    (user?.verificationStatus === 'none' || !user?.verificationStatus);
+    Number(user?.totalRides || 0) >= 2 && (user?.verificationStatus === 'none' || !user?.verificationStatus || user?.verificationStatus === 'rejected');
 
   const { mapMarkers, mapTopPadding, mapBottomPadding } = useDriverMapFeatures(currentRide, isRideActive, headerHeight, footerHeight);
 
