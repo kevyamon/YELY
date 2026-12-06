@@ -86,7 +86,6 @@ export const usersApiSlice = apiSlice.injectEndpoints({
         body: data,
       }),
     }),
-    // NOUVELLE MUTATION : Mise a jour propre du Token FCM via RTK Query
     updateFcmToken: builder.mutation({
       query: (data) => ({
         url: '/auth/fcm-token',
@@ -101,6 +100,14 @@ export const usersApiSlice = apiSlice.injectEndpoints({
         body: data,
       }),
       invalidatesTags: ['User'],
+    }),
+    updateShopStatus: builder.mutation({
+      query: (data) => ({
+        url: '/users/shop-status',
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: ['User', 'Product'],
     }),
     verifyIdentity: builder.mutation({
       query: (formData) => ({
@@ -127,8 +134,9 @@ export const {
   useUploadProfilePictureMutation,
   useDeleteAccountMutation,
   useUpdateAvailabilityMutation,
-  useUpdateFcmTokenMutation, 
-  useUpdateShopLocationMutation, 
+  useUpdateFcmTokenMutation,
+  useUpdateShopLocationMutation,
+  useUpdateShopStatusMutation,
   useUpdatePasswordMutation,
   useVerifyIdentityMutation,
 } = usersApiSlice;

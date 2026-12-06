@@ -32,6 +32,7 @@ import GoldButton from '../../components/ui/GoldButton';
 import GlassCard from '../../components/ui/GlassCard';
 import GlassModal from '../../components/ui/GlassModal';
 import MarketplaceDetailsHeader from '../../components/marketplace/MarketplaceDetailsHeader';
+import ShopStatusBadge from '../../components/marketplace/ShopStatusBadge';
 import GlobalSkeleton, { SkeletonBone } from '../../components/ui/GlobalSkeleton';
 
 const { width, height } = Dimensions.get('window');
@@ -168,6 +169,8 @@ const ProductDetails = ({ route, navigation }) => {
   }, [isViewerVisible, viewerIndex]);
 
   const product = productData?.data;
+  const isShopClosed = product?.seller?.shopLiveStatus?.isShopOpen === false;
+  const shopClosedSubtitle = product?.seller?.shopLiveStatus?.nextOpeningLabel || 'Cette boutique est fermée pour le moment.';
   const images = product?.images && product?.images.length > 0 ? product.images : (product?.image ? [product.image] : []);
 
   const cartItem = cartItems.find(item => item.id === productId);
@@ -229,6 +232,14 @@ const ProductDetails = ({ route, navigation }) => {
   }, [activeReviewSlide, reviews.length, carouselWidth]);
 
   const handleAdd = () => {
+    if (isShopClosed) {
+      dispatch(showToast({
+        type: 'warning',
+        title: 'Boutique fermée',
+        message: shopClosedSubtitle
+      }));
+      return;
+    }
     if (product?.category !== 'Food' && product?.manageStock) {
       const availableStock = product.stockCount || 0;
       if (quantityInCart >= availableStock) {
@@ -268,6 +279,14 @@ const ProductDetails = ({ route, navigation }) => {
 
   const handleAddToCart = () => {
     if (!product) return;
+    if (isShopClosed) {
+      dispatch(showToast({
+        type: 'warning',
+        title: 'Boutique fermée',
+        message: shopClosedSubtitle
+      }));
+      return;
+    }
 
     if (product.category !== 'Food' && product.manageStock) {
       const availableStock = product.stockCount || 0;
@@ -565,6 +584,9 @@ const ProductDetails = ({ route, navigation }) => {
                   
                   <View style={styles.sellerDetails}>
                     <Text style={styles.sellerName}>{product.seller.name || 'Boutique Yély'}</Text>
+                    <View style={{ marginBottom: 4 }}>
+                      <ShopStatusBadge shopLiveStatus={product.seller.shopLiveStatus} compact={true} showNextOpening={true} />
+                    </View>
                     <View style={styles.sellerRatingRow}>
                       <Ionicons name="star" size={11} color="#D4AF37" style={{ marginRight: 2 }} />
                       <Text style={styles.sellerRatingVal}>
@@ -755,7 +777,19 @@ const ProductDetails = ({ route, navigation }) => {
           borderColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
         }
       ]}>
-        {product.category !== 'Food' && (product.stockCount === 0 || product.isSoldOut) ? (
+        {isShopClosed ? (
+          <GoldButton
+            title={
+              product?.seller?.shopLiveStatus?.nextOpeningLabel
+                ? `Fermée • ${product.seller.shopLiveStatus.nextOpeningLabel}`
+                : 'Fermée pour le moment'
+            }
+            onPress={() => {}}
+            icon="time-outline"
+            style={[styles.purchaseBtn, { opacity: 0.6 }]}
+            disabled={true}
+          />
+        ) : product.category !== 'Food' && (product.stockCount === 0 || product.isSoldOut) ? (
           <GoldButton 
             title="Stock épuisé"
             onPress={() => {}}

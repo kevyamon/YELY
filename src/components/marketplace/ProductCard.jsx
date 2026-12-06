@@ -58,6 +58,8 @@ const ProductCard = ({ product, onPress, cardWidth }) => {
   const dynamicCardWidth = cardWidth || (isLargeScreen ? 220 : (width - THEME.SPACING.xl * 3) / 2);
 
   const isSoldOut = product.isSoldOut || (product.category !== 'Food' && product.manageStock && product.stockCount === 0);
+  const isShopClosed = product?.seller?.shopLiveStatus?.isShopOpen === false;
+  const shopClosedSubtitle = product?.seller?.shopLiveStatus?.nextOpeningLabel || 'Cette boutique est fermée pour le moment.';
   const dispatch = useDispatch();
   const images = product.images && product.images.length > 0 ? product.images : (product.image ? [product.image] : []);
 
@@ -69,6 +71,14 @@ const ProductCard = ({ product, onPress, cardWidth }) => {
   const handleAdd = (e) => {
     e.stopPropagation();
     if (isSoldOut) return;
+    if (isShopClosed) {
+      dispatch(showToast({
+        type: 'warning',
+        title: 'Boutique fermée',
+        message: shopClosedSubtitle
+      }));
+      return;
+    }
 
     if (product.category !== 'Food' && product.manageStock) {
       const availableStock = product.stockCount || 0;
@@ -129,11 +139,16 @@ const ProductCard = ({ product, onPress, cardWidth }) => {
           </View>
         )}
         
-        {isSoldOut && (
+        {isSoldOut ? (
           <View style={styles.soldOutBadge}>
             <Text style={styles.soldOutText}>ÉPUISÉ</Text>
           </View>
-        )}
+        ) : isShopClosed ? (
+          <View style={styles.closedBadgeOverlay}>
+            <Ionicons name="time-outline" size={12} color={THEME.COLORS.moonlightWhite} />
+            <Text style={styles.closedOverlayText}>Fermée pour le moment</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.infoContainer}>
@@ -148,7 +163,9 @@ const ProductCard = ({ product, onPress, cardWidth }) => {
         </View>
         
         {product.category === 'Food' ? (
-          <Text style={[styles.stockTextMini, { color: '#10B981' }]}>Toujours dispo</Text>
+          <Text style={[styles.stockTextMini, { color: isShopClosed ? THEME.COLORS.danger : THEME.COLORS.success }]}>
+            {isShopClosed ? 'Boutique fermée' : 'Toujours dispo'}
+          </Text>
         ) : isSoldOut ? (
           <Text style={[styles.stockTextMini, { color: THEME.COLORS.danger }]}>Épuisé</Text>
         ) : product.stockCount <= 5 ? (
@@ -175,8 +192,15 @@ const ProductCard = ({ product, onPress, cardWidth }) => {
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity style={styles.addButton} onPress={handleAdd}>
-            <MaterialCommunityIcons name="cart-plus" size={18} color={THEME.COLORS.textInverse} />
+          <TouchableOpacity
+            style={[styles.addButton, isShopClosed && styles.addButtonDisabled]}
+            onPress={handleAdd}
+          >
+            <MaterialCommunityIcons
+              name={isShopClosed ? 'store-clock-outline' : 'cart-plus'}
+              size={18}
+              color={isShopClosed ? THEME.COLORS.textSecondary : THEME.COLORS.textInverse}
+            />
           </TouchableOpacity>
         )}
       </View>
@@ -194,6 +218,22 @@ const styles = StyleSheet.create({
   activeDot: { backgroundColor: THEME.COLORS.primary, width: 12 },
   soldOutBadge: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   soldOutText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 10 },
+  closedBadgeOverlay: {
+    position: 'absolute',
+    left: 6,
+    right: 6,
+    bottom: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: THEME.COLORS.danger,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: THEME.BORDERS.radius.sm,
+  },
+  closedOverlayText: { color: THEME.COLORS.moonlightWhite, fontWeight: '700', fontSize: 10 },
+  addButtonDisabled: { backgroundColor: THEME.COLORS.overlay, borderWidth: 1, borderColor: THEME.COLORS.border },
   infoContainer: { padding: 12 },
   price: { fontSize: 14, fontWeight: '700', color: THEME.COLORS.primary },
   name: { fontSize: 12, fontWeight: '500', color: THEME.COLORS.textPrimary, marginVertical: 3 },

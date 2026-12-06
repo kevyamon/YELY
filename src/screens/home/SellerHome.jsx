@@ -29,6 +29,8 @@ import GoldButton from '../../components/ui/GoldButton';
 
 import { selectCurrentUser, logout, selectSubscriptionStatus, selectPromoMode, selectIsSubscriptionModalDismissed, updateUserInfo } from '../../store/slices/authSlice';
 import ShopLocationModal from '../../components/ui/ShopLocationModal';
+import SellerShopStatusCard from '../../components/seller/SellerShopStatusCard';
+import ShopScheduleModal from '../../components/seller/ShopScheduleModal';
 import { useGetMyProductsQuery, useGetLedgerStatsQuery } from '../../store/api/marketplaceApiSlice';
 import { useGetSubscriptionStatusQuery } from '../../store/api/subscriptionApiSlice';
 import { useGetUserProfileQuery } from '../../store/api/usersApiSlice';
@@ -48,6 +50,7 @@ const SellerHome = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const [isShareModalVisible, setIsShareModalVisible] = useState(false);
   const [isLocationModalVisible, setIsLocationModalVisible] = useState(false);
+  const [isScheduleModalVisible, setIsScheduleModalVisible] = useState(false);
 
   const subStatus = useSelector(selectSubscriptionStatus);
   const promoMode = useSelector(selectPromoMode);
@@ -372,6 +375,11 @@ const SellerHome = ({ navigation, route }) => {
               <Text style={styles.welcomeSubtitle}>Gérez vos ventes, vos stocks et vos encaissements.</Text>
             </View>
 
+            <SellerShopStatusCard
+              user={user}
+              onOpenScheduleModal={() => setIsScheduleModalVisible(true)}
+            />
+
             {/* STATS DU COMMERCE */}
             <View style={styles.statsRow}>
               <TouchableOpacity 
@@ -628,12 +636,19 @@ const SellerHome = ({ navigation, route }) => {
       </Modal>
 
       {user && (
-        <ShopLocationModal
-          visible={isLocationModalVisible}
-          onClose={() => setIsLocationModalVisible(false)}
-          initialCoords={user.currentLocation?.coordinates}
-          initialAddress={user.address}
-        />
+        <>
+          <ShopLocationModal
+            visible={isLocationModalVisible}
+            onClose={() => setIsLocationModalVisible(false)}
+            initialCoords={user.currentLocation?.coordinates}
+            initialAddress={user.address}
+          />
+          <ShopScheduleModal
+            visible={isScheduleModalVisible}
+            user={user}
+            onClose={() => setIsScheduleModalVisible(false)}
+          />
+        </>
       )}
     </View>
   );

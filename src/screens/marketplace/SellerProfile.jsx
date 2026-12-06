@@ -24,6 +24,7 @@ import { selectCurrentUser } from '../../store/slices/authSlice';
 import { useGetSellerProfileQuery, useGetProductsQuery } from '../../store/api/marketplaceApiSlice';
 import { showToast } from '../../store/slices/uiSlice';
 import ProductCard from '../../components/marketplace/ProductCard';
+import ShopStatusBadge from '../../components/marketplace/ShopStatusBadge';
 import GlobalSkeleton, { SkeletonBone } from '../../components/ui/GlobalSkeleton';
 import THEME from '../../theme/theme';
 import ENV from '../../config/env';
@@ -189,6 +190,10 @@ const SellerProfile = ({ route, navigation }) => {
         </View>
         
         <Text style={styles.sellerName}>{seller?.name || 'Boutique'}</Text>
+
+        <View style={{ marginBottom: 8 }}>
+          <ShopStatusBadge shopLiveStatus={seller?.shopLiveStatus} showNextOpening={true} />
+        </View>
         
         <View style={styles.ratingRow}>
           <Ionicons name="star" size={16} color="#D4AF37" />
