@@ -64,7 +64,8 @@ const AdminBanners = ({ navigation }) => {
     order: '0',
     isActive: true,
     image: null, // Uri ou objet uri (poster/standard)
-    layoutType: 'standard',
+    selectedImages: [], // Sélection multiple de visuels (à la création)
+    layoutType: 'visual_only',
     mediaType: 'image',
     video: null, // Uri ou objet uri de la vidéo
     displayDuration: '',
@@ -107,11 +108,17 @@ const AdminBanners = ({ navigation }) => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',
       allowsEditing: false,
-      quality: 0.6
+      allowsMultipleSelection: !editingBanner && form.mediaType === 'image',
+      selectionLimit: 6,
+      quality: 0.7
     });
 
-    if (!result.canceled) {
-      setForm({ ...form, image: result.assets[0] });
+    if (!result.canceled && result.assets?.length > 0) {
+      setForm({
+        ...form,
+        image: result.assets[0],
+        selectedImages: result.assets
+      });
     }
   };
 
@@ -149,6 +156,7 @@ const AdminBanners = ({ navigation }) => {
       order: (banner.order || 0).toString(),
       isActive: banner.isActive,
       image: banner.image ? { uri: banner.image } : null,
+      selectedImages: [],
       layoutType: banner.layoutType || 'standard',
       mediaType: banner.mediaType || 'image',
       video: banner.video ? { uri: banner.video } : null,
@@ -173,7 +181,8 @@ const AdminBanners = ({ navigation }) => {
       order: '0',
       isActive: true,
       image: null,
-      layoutType: 'standard',
+      selectedImages: [],
+      layoutType: 'visual_only',
       mediaType: 'image',
       video: null,
       displayDuration: '',
@@ -188,18 +197,23 @@ const AdminBanners = ({ navigation }) => {
 
   // Envoi du formulaire
   const handleSubmit = async () => {
-    if (form.mediaType === 'image' && (!form.title.trim() || !form.body.trim())) {
-      dispatch(showToast({ type: 'warning', title: 'Champs requis', message: 'Veuillez remplir le titre et le texte descriptif pour une bannière image.' }));
-      return;
-    }
-
-    if (form.mediaType === 'image' && !editingBanner && !form.image) {
-      dispatch(showToast({ type: 'warning', title: 'Image manquante', message: 'L\'image de la bannière est obligatoire.' }));
+    if (form.mediaType === 'image' && !editingBanner && !form.image && form.selectedImages.length === 0) {
+      dispatch(showToast({ type: 'warning', title: 'Image manquante', message: "Veuillez sélectionner au moins une image de bannière." }));
       return;
     }
 
     if (form.mediaType === 'video' && !editingBanner && !form.video) {
       dispatch(showToast({ type: 'warning', title: 'Vidéo manquante', message: 'La vidéo de la bannière est obligatoire.' }));
+      return;
+    }
+
+    if (form.ctaType === 'external' && !form.ctaUrl.trim()) {
+      dispatch(showToast({ type: 'warning', title: 'Lien manquant', message: "Veuillez saisir l'URL externe de redirection ou choisir Aucune." }));
+      return;
+    }
+
+    if (form.ctaType === 'internal' && !form.ctaRoute.trim()) {
+      dispatch(showToast({ type: 'warning', title: 'Page manquante', message: "Veuillez sélectionner une page de destination ou choisir Aucune." }));
       return;
     }
 
@@ -213,77 +227,86 @@ const AdminBanners = ({ navigation }) => {
       }
     }
 
-    const formData = new FormData();
-    formData.append('title', form.title.trim());
-    formData.append('body', form.body.trim());
-    formData.append('badge', form.badge.trim().toUpperCase());
-    formData.append('animationType', form.animationType);
-    formData.append('order', Number(form.order) || 0);
-    formData.append('isActive', form.isActive);
-    formData.append('layoutType', form.layoutType);
-    formData.append('mediaType', form.mediaType);
-    formData.append('displayDuration', form.displayDuration ? Number(form.displayDuration) : '');
-    formData.append('ctaType', form.ctaType);
-    formData.append('ctaUrl', form.ctaUrl.trim());
-    formData.append('ctaRoute', form.ctaRoute.trim());
-    formData.append('ctaRouteParams', form.ctaRouteParams.trim());
-    formData.append('ctaLabel', form.ctaLabel.trim());
+    const buildFormData = async (imageAsset, orderOffset = 0) => {
+      const formData = new FormData();
+      const isVisualOnly = form.layoutType === 'visual_only';
+      formData.append('title', isVisualOnly ? '' : form.title.trim());
+      formData.append('body', isVisualOnly ? '' : form.body.trim());
+      formData.append('badge', isVisualOnly ? '' : form.badge.trim().toUpperCase());
+      formData.append('animationType', form.animationType);
+      formData.append('order', (Number(form.order) || 0) + orderOffset);
+      formData.append('isActive', form.isActive);
+      formData.append('layoutType', form.layoutType);
+      formData.append('mediaType', form.mediaType);
+      formData.append('displayDuration', form.displayDuration ? Number(form.displayDuration) : '');
+      formData.append('ctaType', form.ctaType);
+      formData.append('ctaUrl', form.ctaType === 'external' ? form.ctaUrl.trim() : '');
+      formData.append('ctaRoute', form.ctaType === 'internal' ? form.ctaRoute.trim() : '');
+      formData.append('ctaRouteParams', form.ctaType === 'internal' ? form.ctaRouteParams.trim() : '');
+      formData.append('ctaLabel', isVisualOnly ? '' : form.ctaLabel.trim());
 
-    // Si une nouvelle image a été sélectionnée (locale)
-    if (form.image && form.image.uri && !form.image.uri.startsWith('http')) {
-      const filename = form.image.uri.split('/').pop() || 'banner.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : `image/jpeg`;
+      if (imageAsset && imageAsset.uri && !imageAsset.uri.startsWith('http')) {
+        const filename = imageAsset.uri.split('/').pop() || 'banner.jpg';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : 'image/jpeg';
 
-      if (Platform.OS === 'web') {
-        try {
-          const res = await fetch(form.image.uri);
-          const blob = await res.blob();
-          formData.append('image', blob, filename);
-        } catch (err) {
-          console.error('[BANNERS] Web image conversion error:', err);
-          formData.append('image', { uri: form.image.uri, name: filename, type });
+        if (Platform.OS === 'web') {
+          try {
+            const res = await fetch(imageAsset.uri);
+            const blob = await res.blob();
+            formData.append('image', blob, filename);
+          } catch (err) {
+            formData.append('image', { uri: imageAsset.uri, name: filename, type });
+          }
+        } else {
+          formData.append('image', { uri: imageAsset.uri, name: filename, type });
         }
-      } else {
-        formData.append('image', {
-          uri: form.image.uri,
-          name: filename,
-          type
-        });
       }
-    }
 
-    // Si une nouvelle vidéo a été sélectionnée (locale)
-    if (form.video && form.video.uri && !form.video.uri.startsWith('http')) {
-      const filename = form.video.uri.split('/').pop() || 'banner.mp4';
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `video/${match[1]}` : `video/mp4`;
+      if (form.video && form.video.uri && !form.video.uri.startsWith('http')) {
+        const filename = form.video.uri.split('/').pop() || 'banner.mp4';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `video/${match[1]}` : 'video/mp4';
 
-      if (Platform.OS === 'web') {
-        try {
-          const res = await fetch(form.video.uri);
-          const blob = await res.blob();
-          formData.append('video', blob, filename);
-        } catch (err) {
-          console.error('[BANNERS] Web video conversion error:', err);
+        if (Platform.OS === 'web') {
+          try {
+            const res = await fetch(form.video.uri);
+            const blob = await res.blob();
+            formData.append('video', blob, filename);
+          } catch (err) {
+            formData.append('video', { uri: form.video.uri, name: filename, type });
+          }
+        } else {
           formData.append('video', { uri: form.video.uri, name: filename, type });
         }
-      } else {
-        formData.append('video', {
-          uri: form.video.uri,
-          name: filename,
-          type
-        });
       }
-    }
+
+      return formData;
+    };
 
     try {
       if (editingBanner) {
+        const formData = await buildFormData(form.image, 0);
         await updateBanner({ id: editingBanner._id, data: formData }).unwrap();
-        dispatch(showToast({ type: 'success', title: 'Diapositive modifiee', message: 'La diapositive de la bannière a été mise à jour.' }));
+        dispatch(showToast({ type: 'success', title: 'Diapositive modifiée', message: 'La diapositive de la bannière a été mise à jour.' }));
       } else {
-        await createBanner(formData).unwrap();
-        dispatch(showToast({ type: 'success', title: 'Diapositive creee', message: 'La nouvelle diapositive a été ajoutée.' }));
+        const imagesList =
+          form.mediaType === 'image' && form.selectedImages.length > 0
+            ? form.selectedImages
+            : [form.image];
+
+        for (let i = 0; i < imagesList.length; i++) {
+          const formData = await buildFormData(imagesList[i], i);
+          await createBanner(formData).unwrap();
+        }
+
+        dispatch(showToast({
+          type: 'success',
+          title: imagesList.length > 1 ? 'Diapositives créées' : 'Diapositive créée',
+          message: imagesList.length > 1
+            ? `${imagesList.length} bannières visuelles ont été ajoutées.`
+            : 'La nouvelle diapositive a été ajoutée.'
+        }));
       }
       setModalVisible(false);
       setEditingBanner(null);
@@ -323,9 +346,15 @@ const AdminBanners = ({ navigation }) => {
   const renderBannerItem = ({ item }) => (
     <GlassCard style={styles.bannerItemCard}>
       <View style={styles.cardHeader}>
-        <View style={styles.badgeWrapper}>
-          <Text style={styles.badgeText}>{item.badge || 'INFO'}</Text>
-        </View>
+        {item.badge ? (
+          <View style={styles.badgeWrapper}>
+            <Text style={styles.badgeText}>{item.badge}</Text>
+          </View>
+        ) : (
+          <View style={styles.badgeWrapper}>
+            <Text style={styles.badgeText}>VISUEL</Text>
+          </View>
+        )}
         <View style={styles.activeRow}>
           <Text style={[styles.activeStatusLabel, { color: item.isActive ? THEME.COLORS.success : THEME.COLORS.textTertiary }]}>
             {item.isActive ? 'Active' : 'Masquée'}
@@ -357,11 +386,18 @@ const AdminBanners = ({ navigation }) => {
             <View style={styles.metaPill}>
               <Text style={styles.metaText}>Ordre : {item.order}</Text>
             </View>
-            <View style={[styles.metaPill, { backgroundColor: item.layoutType === 'background' ? 'rgba(0,180,255,0.1)' : 'rgba(255,255,255,0.05)' }]}>
-              <Text style={[styles.metaText, item.layoutType === 'background' && { color: '#00b4ff' }]}>
-                {item.layoutType === 'background' ? 'Cover' : 'Standard'}
+            <View style={[styles.metaPill, { backgroundColor: item.layoutType === 'background' || item.layoutType === 'visual_only' ? 'rgba(0,180,255,0.1)' : 'rgba(255,255,255,0.05)' }]}>
+              <Text style={[styles.metaText, (item.layoutType === 'background' || item.layoutType === 'visual_only') && { color: THEME.COLORS.info }]}>
+                {item.layoutType === 'visual_only' ? 'Visuel seul' : item.layoutType === 'background' ? 'Cover' : 'Standard'}
               </Text>
             </View>
+            {item.ctaType && item.ctaType !== 'none' ? (
+              <View style={styles.metaPill}>
+                <Text style={styles.metaText}>
+                  {item.ctaType === 'external' ? 'Lien externe' : `Page: ${item.ctaRoute || 'App'}`}
+                </Text>
+              </View>
+            ) : null}
             <View style={[styles.metaPill, { backgroundColor: item.mediaType === 'video' ? 'rgba(255,0,128,0.1)' : 'rgba(255,255,255,0.05)' }]}>
               <Text style={[styles.metaText, item.mediaType === 'video' && { color: '#ff0080' }]}>
                 {item.mediaType === 'video' ? 'Vidéo' : 'Image'}
@@ -460,7 +496,11 @@ const AdminBanners = ({ navigation }) => {
               {/* DISPOSITION LAYOUT */}
               <Text style={styles.inputLabel}>Disposition de la Bannière</Text>
               <View style={styles.tabContainer}>
-                {[{ id: 'standard', label: 'Standard' }, { id: 'background', label: 'Cover Arrière-plan' }].map((item) => (
+                {[
+                  { id: 'visual_only', label: 'Visuel seul' },
+                  { id: 'background', label: 'Cover + Texte' },
+                  { id: 'standard', label: 'Standard' }
+                ].map((item) => (
                   <TouchableOpacity
                     key={item.id}
                     onPress={() => setForm({ ...form, layoutType: item.id })}
@@ -492,24 +532,43 @@ const AdminBanners = ({ navigation }) => {
               {/* PICKER(S) CONDITIONNEL(S) */}
               {form.mediaType === 'image' ? (
                 <View>
-                  <Text style={styles.inputLabel}>Image de la Bannière *</Text>
+                  <Text style={styles.inputLabel}>
+                    {editingBanner ? 'Image de la Bannière *' : 'Image(s) de la Bannière * (1 ou plusieurs)'}
+                  </Text>
                   <TouchableOpacity style={styles.imagePickerBtn} onPress={handlePickImage}>
                     {form.image ? (
                       <View style={styles.imageSelectedContainer}>
                         <Image source={{ uri: form.image.uri }} style={styles.imagePreview} />
                         <View style={styles.changeImageOverlay}>
-                          <Ionicons name="camera-outline" size={24} color="#FFF" />
-                          <Text style={styles.changeImageText}>Changer l'image</Text>
+                          <Ionicons name="camera-outline" size={24} color={THEME.COLORS.moonlightWhite} />
+                          <Text style={styles.changeImageText}>
+                            {form.selectedImages.length > 1
+                              ? `${form.selectedImages.length} images sélectionnées — Changer`
+                              : "Changer l'image"}
+                          </Text>
                         </View>
                       </View>
                     ) : (
                       <View style={styles.imagePlaceholder}>
                         <Ionicons name="image-outline" size={40} color={THEME.COLORS.textSecondary} />
-                        <Text style={styles.imagePlaceholderText}>Sélectionner une photo *</Text>
-                        <Text style={styles.imagePlaceholderSubText}>Recommandé format 16:9</Text>
+                        <Text style={styles.imagePlaceholderText}>Sélectionner une ou plusieurs photos *</Text>
+                        <Text style={styles.imagePlaceholderSubText}>Recommandé format 16:9 (jusqu'à 6 images)</Text>
                       </View>
                     )}
                   </TouchableOpacity>
+
+                  {form.selectedImages.length > 1 && (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                      {form.selectedImages.map((asset, idx) => (
+                        <Image
+                          key={idx}
+                          source={{ uri: asset.uri }}
+                          style={styles.multiThumb}
+                          resizeMode="cover"
+                        />
+                      ))}
+                    </ScrollView>
+                  )}
                 </View>
               ) : (
                 <View>
@@ -559,27 +618,38 @@ const AdminBanners = ({ navigation }) => {
                 </View>
               )}
 
-              {/* INPUT TITRE */}
-              <Text style={styles.inputLabel}>Titre de la News {form.mediaType === 'image' && '*'} ({form.title.length}/80)</Text>
-              <TextInput
-                value={form.title}
-                onChangeText={(val) => setForm({ ...form, title: val.slice(0, 80) })}
-                placeholder="Ex: Livraison Yély Express"
-                placeholderTextColor={THEME.COLORS.textTertiary}
-                style={styles.textInput}
-              />
+              {form.layoutType === 'visual_only' ? (
+                <View style={styles.visualInfoBox}>
+                  <Ionicons name="images-outline" size={18} color={THEME.COLORS.primary} />
+                  <Text style={styles.visualInfoText}>
+                    Mode Visuel seul : aucun texte ni voile sombre ne sera ajouté sur votre visuel. La redirection au clic reste optionnelle ci-dessous.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {/* INPUT TITRE */}
+                  <Text style={styles.inputLabel}>Titre de la News (Optionnel) ({form.title.length}/80)</Text>
+                  <TextInput
+                    value={form.title}
+                    onChangeText={(val) => setForm({ ...form, title: val.slice(0, 80) })}
+                    placeholder="Ex: Livraison Yély Express"
+                    placeholderTextColor={THEME.COLORS.textTertiary}
+                    style={styles.textInput}
+                  />
 
-              {/* INPUT CORPS */}
-              <Text style={styles.inputLabel}>Corps de texte descriptif {form.mediaType === 'image' && '*'} ({form.body.length}/200)</Text>
-              <TextInput
-                value={form.body}
-                onChangeText={(val) => setForm({ ...form, body: val.slice(0, 200) })}
-                placeholder="Ex: Faites vos courses sans bouger..."
-                placeholderTextColor={THEME.COLORS.textTertiary}
-                multiline={true}
-                numberOfLines={3}
-                style={[styles.textInput, styles.multilineInput]}
-              />
+                  {/* INPUT CORPS */}
+                  <Text style={styles.inputLabel}>Corps de texte descriptif (Optionnel) ({form.body.length}/200)</Text>
+                  <TextInput
+                    value={form.body}
+                    onChangeText={(val) => setForm({ ...form, body: val.slice(0, 200) })}
+                    placeholder="Ex: Faites vos courses sans bouger..."
+                    placeholderTextColor={THEME.COLORS.textTertiary}
+                    multiline={true}
+                    numberOfLines={3}
+                    style={[styles.textInput, styles.multilineInput]}
+                  />
+                </>
+              )}
 
               {/* DURATION INPUT */}
               <Text style={styles.inputLabel}>Durée d'affichage (en secondes, optionnel)</Text>
@@ -593,9 +663,9 @@ const AdminBanners = ({ navigation }) => {
               />
 
               {/* ACTION / CTA REDIRECT SELECTOR */}
-              <Text style={styles.inputLabel}>Type d'action (Bouton CTA)</Text>
+              <Text style={styles.inputLabel}>Action au clic sur la bannière (Optionnel)</Text>
               <View style={styles.tabContainer}>
-                {[{ id: 'none', label: 'Aucune' }, { id: 'external', label: 'Lien Externe' }, { id: 'internal', label: 'Page App' }].map((item) => (
+                {[{ id: 'none', label: 'Affichage seul' }, { id: 'external', label: 'Lien Externe' }, { id: 'internal', label: 'Page App' }].map((item) => (
                   <TouchableOpacity
                     key={item.id}
                     onPress={() => setForm({ ...form, ctaType: item.id })}
@@ -626,7 +696,7 @@ const AdminBanners = ({ navigation }) => {
                 <View>
                   <Text style={styles.inputLabel}>Page de destination de l'application *</Text>
                   <View style={styles.routeChips}>
-                    {['MarketplaceHub', 'ProductList', 'ProductDetails', 'Cart', 'Profile', 'Subscription'].map((route) => (
+                    {['MarketplaceHub', 'ProductList', 'ProductDetails', 'SellerProfile', 'Cart', 'ClientOrders', 'DeliveryGuide', 'Profile', 'Subscription'].map((route) => (
                       <TouchableOpacity
                         key={route}
                         onPress={() => setForm({ ...form, ctaRoute: route })}
@@ -659,7 +729,7 @@ const AdminBanners = ({ navigation }) => {
                 </View>
               )}
 
-              {form.ctaType !== 'none' && (
+              {form.ctaType !== 'none' && form.layoutType !== 'visual_only' && (
                 <View>
                   <Text style={styles.inputLabel}>Libellé du bouton d'action (CTA)</Text>
                   <TextInput
@@ -696,17 +766,19 @@ const AdminBanners = ({ navigation }) => {
 
               {/* BADGE ET ORDRE */}
               <View style={styles.inputRow}>
-                <View style={styles.halfInput}>
-                  <Text style={styles.inputLabel}>Badge</Text>
-                  <TextInput
-                    value={form.badge}
-                    onChangeText={(val) => setForm({ ...form, badge: val })}
-                    placeholder="Ex: NOUVEAU, PROMO"
-                    placeholderTextColor={THEME.COLORS.textTertiary}
-                    style={styles.textInput}
-                  />
-                </View>
-                <View style={styles.halfInput}>
+                {form.layoutType !== 'visual_only' && (
+                  <View style={styles.halfInput}>
+                    <Text style={styles.inputLabel}>Badge (Optionnel)</Text>
+                    <TextInput
+                      value={form.badge}
+                      onChangeText={(val) => setForm({ ...form, badge: val })}
+                      placeholder="Ex: NOUVEAU, PROMO"
+                      placeholderTextColor={THEME.COLORS.textTertiary}
+                      style={styles.textInput}
+                    />
+                  </View>
+                )}
+                <View style={form.layoutType === 'visual_only' ? { width: '100%' } : styles.halfInput}>
                   <Text style={styles.inputLabel}>Ordre (Triage)</Text>
                   <TextInput
                     value={form.order}
@@ -890,7 +962,34 @@ const styles = StyleSheet.create({
     marginBottom: 6
   },
   cardMeta: {
-    flexDirection: 'row'
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4
+  },
+  visualInfoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: THEME.SPACING.md,
+    padding: THEME.SPACING.md,
+    borderRadius: THEME.BORDERS.radius.md,
+    backgroundColor: `${THEME.COLORS.primary}15`,
+    borderWidth: 1,
+    borderColor: `${THEME.COLORS.primary}45`,
+  },
+  visualInfoText: {
+    flex: 1,
+    fontSize: 12,
+    color: THEME.COLORS.textPrimary,
+    lineHeight: 17,
+  },
+  multiThumb: {
+    width: 72,
+    height: 48,
+    borderRadius: 8,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: THEME.COLORS.primary,
   },
   metaPill: {
     backgroundColor: 'rgba(255,255,255,0.05)',

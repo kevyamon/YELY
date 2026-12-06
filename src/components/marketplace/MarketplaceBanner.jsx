@@ -800,8 +800,13 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
     return null;
   }
 
-  const isBackground = activeSlide.layoutType === 'background' || (!activeSlide.title?.trim() && !activeSlide.body?.trim());
+  const hasTextContent = Boolean(activeSlide.title?.trim() || activeSlide.body?.trim());
+  const isVisualOnly = activeSlide.layoutType === 'visual_only' || !hasTextContent;
+  const isBackground = activeSlide.layoutType === 'background' || isVisualOnly;
   const isVideo = activeSlide.mediaType === 'video';
+  const hasRedirect =
+    (activeSlide.ctaType === 'external' && Boolean(activeSlide.ctaUrl?.trim())) ||
+    (activeSlide.ctaType === 'internal' && Boolean(activeSlide.ctaRoute?.trim()));
 
   // Pause tactile/hover
   const handlePressIn = () => {
@@ -813,9 +818,12 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
   };
 
   const handleCtaPress = () => {
+    if (!hasRedirect) return;
     if (activeSlide.ctaType === 'external' && activeSlide.ctaUrl) {
-      Linking.openURL(activeSlide.ctaUrl).catch((err) =>
-        console.error("[CTA External Navigation] Failed to open URL:", err)
+      const rawUrl = activeSlide.ctaUrl.trim();
+      const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      Linking.openURL(targetUrl).catch((err) =>
+        console.error('[CTA External Navigation] Failed to open URL:', err)
       );
     } else if (activeSlide.ctaType === 'internal' && activeSlide.ctaRoute) {
       let params = {};
@@ -823,7 +831,7 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
         try {
           params = JSON.parse(activeSlide.ctaRouteParams);
         } catch (e) {
-          console.warn("[CTA Internal Navigation] Failed to parse params:", e);
+          console.warn('[CTA Internal Navigation] Failed to parse params:', e);
         }
       }
       navigation.navigate(activeSlide.ctaRoute, params);
@@ -848,6 +856,10 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
   };
 
   const renderSlideContent = () => {
+    if (isVisualOnly) {
+      return null;
+    }
+
     if (isBackground) {
       return (
         <Animated.View style={[styles.slideContent, { opacity: fadeAnim, transform: [{ translateX: slideXAnim }] }]}>
@@ -954,7 +966,8 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
 
   return (
     <TouchableOpacity
-      activeOpacity={0.95}
+      activeOpacity={hasRedirect ? 0.9 : 1}
+      onPress={hasRedirect ? handleCtaPress : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       // Support Hover Web/PWA
@@ -962,13 +975,19 @@ const MarketplaceBanner = ({ navigation: propNavigation }) => {
         onMouseEnter: () => setIsPaused(true),
         onMouseLeave: () => setIsPaused(false)
       } : {})}
-      style={styles.bannerContainer}
+      style={[styles.bannerContainer, isVisualOnly && styles.bannerContainerVisualOnly]}
     >
       {renderBackgroundMedia()}
 
       <LinearGradient
-        colors={isBackground ? ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0.88)'] : ['#F5D142', '#EBB02D']}
-        style={styles.gradientContainer}
+        colors={
+          isVisualOnly
+            ? ['transparent', 'transparent']
+            : isBackground
+              ? ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0.88)']
+              : [THEME.COLORS.primary, THEME.COLORS.primaryDark]
+        }
+        style={[styles.gradientContainer, isVisualOnly && styles.gradientVisualOnly]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
@@ -1004,10 +1023,13 @@ const styles = StyleSheet.create({
     height: 160,
     borderRadius: THEME.BORDERS.radius.xl,
     overflow: 'hidden',
-    backgroundColor: '#F5D142',
+    backgroundColor: THEME.COLORS.primary,
     marginBottom: THEME.SPACING.md,
     ...THEME.SHADOWS.strong,
     position: 'relative'
+  },
+  bannerContainerVisualOnly: {
+    backgroundColor: THEME.COLORS.background,
   },
   gradientContainer: {
     flex: 1,
@@ -1015,6 +1037,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.SPACING.md,
     justifyContent: 'center',
     position: 'relative',
+  },
+  gradientVisualOnly: {
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   slideContent: {
     flex: 1,
