@@ -48,7 +48,15 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      async onQueryStarted({ rideId }, { dispatch, queryFulfilled }) {
+      async onQueryStarted({ rideId, pickupCode }, { dispatch, queryFulfilled }) {
+        if (pickupCode) {
+          try {
+            await queryFulfilled;
+          } catch {
+            // Pas de patch optimiste lorsqu'un code de montée doit être vérifié
+          }
+          return;
+        }
         const patchResult = dispatch(
           ridesApiSlice.util.updateQueryData('getCurrentRide', undefined, (draft) => {
             if (draft && (draft._id === rideId || draft.id === rideId || draft.rideId === rideId)) {
@@ -72,7 +80,15 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      async onQueryStarted({ rideId }, { dispatch, queryFulfilled }) {
+      async onQueryStarted({ rideId, pickupCode }, { dispatch, queryFulfilled }) {
+        if (pickupCode) {
+          try {
+            await queryFulfilled;
+          } catch {
+            // Pas de patch optimiste lorsqu'un code de montée doit être vérifié
+          }
+          return;
+        }
         const patchResult = dispatch(
           ridesApiSlice.util.updateQueryData('getCurrentRide', undefined, (draft) => {
             if (draft && (draft._id === rideId || draft.id === rideId || draft.rideId === rideId)) {
@@ -95,12 +111,12 @@ export const ridesApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      async onQueryStarted({ rideId, deliveryCode }, { dispatch, queryFulfilled }) {
-        if (deliveryCode) {
+      async onQueryStarted({ rideId, deliveryCode, completionCode }, { dispatch, queryFulfilled }) {
+        if (deliveryCode || completionCode) {
           try {
             await queryFulfilled;
           } catch {
-            // Pas de patch optimiste lorsqu'un code client doit être vérifié
+            // Pas de patch optimiste lorsqu'un code doit être vérifié
           }
           return;
         }

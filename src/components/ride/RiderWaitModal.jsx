@@ -40,7 +40,7 @@ const RiderWaitModal = () => {
   const handleDecision = async (decision) => {
     setIsLoading(true);
     try {
-      await finalizeRide({ rideId: currentRide.rideId, decision }).unwrap();
+      const res = await finalizeRide({ rideId: currentRide.rideId, decision }).unwrap();
       
       if (decision === 'REJECTED') {
         dispatch(setCurrentRide({ 
@@ -49,7 +49,17 @@ const RiderWaitModal = () => {
           driverName: null 
         }));
       } else if (decision === 'ACCEPTED') {
-        dispatch(updateRideStatus({ status: 'accepted' }));
+        const acceptedData = res?.data || {};
+        dispatch(setCurrentRide({
+          status: 'accepted',
+          pickupCode: acceptedData.pickupCode,
+          driverName: acceptedData.driver?.name || currentRide.driverName,
+          driverPhone: acceptedData.driver?.phone || currentRide.driverPhone,
+          driverProfilePicture: acceptedData.driver?.profilePicture || currentRide.driverProfilePicture,
+          driverLocation: acceptedData.driver?.location || currentRide.driverLocation,
+          vehicle: acceptedData.driver?.vehicle || currentRide.vehicle,
+          driverVerificationStatus: acceptedData.driver?.verificationStatus || currentRide.driverVerificationStatus,
+        }));
       }
     } catch (error) {
       dispatch(showErrorToast({ 

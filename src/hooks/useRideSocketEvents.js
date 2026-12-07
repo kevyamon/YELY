@@ -1,5 +1,5 @@
 // src/hooks/useRideSocketEvents.js
-// ECOUTEURS SOCKET - Gestion Robuste des Profils et Annulations d'Urgence
+// ECOUTEURS SOCKET - Gestion multi-courses ECO, codes de confiance et annulations
 // STANDARD: Industriel / Bank Grade
 
 import { useEffect, useRef } from 'react';
@@ -11,12 +11,14 @@ import { selectCurrentUser, selectIsAuthenticated, updateUserInfo } from '../sto
 import {
   clearCurrentRide,
   clearIncomingRide,
+  removeActiveRide,
   setCurrentRide,
   setIncomingRide,
   setRideToRate,
   updateDriverLocation,
   updateRideStatus,
-  selectIncomingRide
+  upsertActiveRide,
+  selectIncomingRide,
 } from '../store/slices/rideSlice';
 import { showErrorToast, showSuccessToast } from '../store/slices/uiSlice';
 
@@ -27,6 +29,8 @@ const useRideSocketEvents = () => {
   const incomingRide = useSelector(selectIncomingRide);
   const lastProcessedEventRef = useRef('');
   const requestSoundRef = useRef(null);
+  const userRoleRef = useRef(user?.role);
+  userRoleRef.current = user?.role;
 
   useEffect(() => {
     if (isAuthenticated && user?._id) {
@@ -34,7 +38,6 @@ const useRideSocketEvents = () => {
     }
   }, [isAuthenticated, user?._id]);
 
-  // Configurer le mode audio global pour autoriser la sonnerie en arrière-plan (ex: Google Maps ouvert)
   useEffect(() => {
     const initAudioMode = async () => {
       try {
@@ -42,10 +45,10 @@ const useRideSocketEvents = () => {
           allowsRecordingIOS: false,
           playsInSilentModeIOS: true,
           staysActiveInBackground: true,
-          shouldRouteThroughEarpieceAndroid: false
+          shouldRouteThroughEarpieceAndroid: false,
         });
       } catch (err) {
-        console.warn("[RIDE REQUEST] Echec config audio mode:", err);
+        console.warn('[RIDE REQUEST] Echec config audio mode:', err);
       }
     };
     initAudioMode();
@@ -66,22 +69,18 @@ const useRideSocketEvents = () => {
             requestSoundRef.current = controller;
             soundController = controller;
           }
-        } else {
-          if (requestSoundRef.current) {
-            await requestSoundRef.current.stop();
-            requestSoundRef.current = null;
-          }
+        } else if (requestSoundRef.current) {
+          await requestSoundRef.current.stop();
+          requestSoundRef.current = null;
         }
       } catch (e) {
-        console.warn("[RIDE REQUEST] Erreur son:", e);
+        console.warn('[RIDE REQUEST] Erreur son:', e);
       }
     };
     manageRequestSound();
-    
+
     return () => {
-      if (soundController) {
-        soundController.stop();
-      }
+      if (soundController) soundController.stop();
       if (requestSoundRef.current) {
         requestSoundRef.current.stop();
         requestSoundRef.current = null;
@@ -101,13 +100,19 @@ const useRideSocketEvents = () => {
     const handleRideCancelled = (data) => {
       const uniqueId = data?.rideId || Date.now().toString();
       if (isDuplicateEvent(`cancelled_${uniqueId}`)) return;
-      
-      dispatch(clearCurrentRide());
+
+      if (userRoleRef.current === 'driver' && data?.rideId) {
+        dispatch(removeActiveRide(data.rideId));
+      } else {
+        dispatch(clearCurrentRide());
+      }
       dispatch(clearIncomingRide());
-      dispatch(showErrorToast({
-        title: 'Course annulee',
-        message: data?.message || data?.reason || 'Annulation confirmee par le serveur.',
-      }));
+      dispatch(
+        showErrorToast({
+          title: 'Course annulee',
+          message: data?.message || data?.reason || 'Annulation confirmee par le serveur.',
+        })
+      );
     };
 
     const handleNewRideRequest = (data) => {
@@ -123,104 +128,152 @@ const useRideSocketEvents = () => {
     const handleProposalAccepted = (data) => {
       const id = data?._id || data?.rideId;
       if (isDuplicateEvent(`accepted_${id}`)) return;
-      dispatch(setCurrentRide({ ...data, status: 'accepted' }));
+      if (userRoleRef.current === 'driver') {
+        dispatch(upsertActiveRide({ ...data, status: 'accepted' }));
+      } else {
+        dispatch(setCurrentRide({ ...data, status: 'accepted' }));
+      }
       dispatch(clearIncomingRide());
-      dispatch(showSuccessToast({
-        title: 'Course confirmee',
-        message: 'Tarification validee. Demarrage de l\'itineraire d\'approche.',
-      }));
+      dispatch(
+        showSuccessToast({
+          title: 'Course confirmee',
+          message:
+            userRoleRef.current === 'driver'
+              ? 'Rejoignez le passager et demandez son code de montée.'
+              : "Chauffeur en route. Préparez le code de montée affiché à l'écran.",
+        })
+      );
     };
 
     const handleProposalRejected = () => {
       if (isDuplicateEvent('proposal_rejected')) return;
       dispatch(clearIncomingRide());
-      dispatch(showErrorToast({
-        title: 'Proposition declinee',
-        message: 'Le client a refuse la tarification soumise.',
-      }));
+      dispatch(
+        showErrorToast({
+          title: 'Proposition declinee',
+          message: 'Le client a refuse la tarification soumise.',
+        })
+      );
     };
 
     const handleDriverFound = (data) => {
-      dispatch(updateRideStatus({
-        status: 'negotiating',
-        driverName: data?.driverName || 'Identification en cours',
-        driverProfilePicture: data?.driverProfilePicture 
-      }));
+      dispatch(
+        updateRideStatus({
+          status: 'negotiating',
+          driverName: data?.driverName || 'Identification en cours',
+          driverProfilePicture: data?.driverProfilePicture,
+        })
+      );
     };
 
     const handlePriceProposal = (data) => {
-      dispatch(setCurrentRide({
-        proposedPrice: data.amount,
-        driverName: data.driverName,
-        driverProfilePicture: data.driverProfilePicture, 
-        status: 'negotiating',
-      }));
+      dispatch(
+        setCurrentRide({
+          proposedPrice: data.amount,
+          driverName: data.driverName,
+          driverProfilePicture: data.driverProfilePicture,
+          status: 'negotiating',
+        })
+      );
     };
 
     const handleRideStarted = (data) => {
       if (isDuplicateEvent(`started_${data?.rideId}`)) return;
-      dispatch(updateRideStatus({
-        status: 'in_progress', 
-        startedAt: data.startedAt,
-      }));
+      dispatch(
+        updateRideStatus({
+          rideId: data?.rideId,
+          status: 'in_progress',
+          startedAt: data?.startedAt,
+          completionCode: data?.completionCode,
+        })
+      );
+      if (userRoleRef.current !== 'driver' && data?.completionCode) {
+        dispatch(
+          showSuccessToast({
+            title: 'Trajet démarré',
+            message: `Bonne route ! Code de fin de course : ${data.completionCode}.`,
+          })
+        );
+      }
     };
 
     const handleRideArrived = (data) => {
       if (isDuplicateEvent(`arrived_${data?.rideId}`)) return;
-      dispatch(updateRideStatus({
-        status: 'arrived',
-        arrivedAt: data.arrivedAt || Date.now(),
-      }));
+      dispatch(
+        updateRideStatus({
+          rideId: data?.rideId,
+          status: 'arrived',
+          arrivedAt: data?.arrivedAt || Date.now(),
+        })
+      );
     };
 
     const handleRideCompleted = (data) => {
       const ridePayload = data?.ride || data;
       const id = ridePayload?._id || ridePayload?.id || data?.rideId;
-      
+
       if (isDuplicateEvent(`completed_${id}`)) return;
 
-      dispatch(setRideToRate(ridePayload));
-      
       if (data?.stats) {
-        dispatch(updateUserInfo({
-          totalRides: data.stats.totalRides,
-          totalEarnings: data.stats.totalEarnings,
-          rating: data.stats.rating
-        }));
+        dispatch(
+          updateUserInfo({
+            totalRides: data.stats.totalRides,
+            totalEarnings: data.stats.totalEarnings,
+            rating: data.stats.rating,
+          })
+        );
       }
 
-      dispatch(clearCurrentRide());
-      dispatch(showSuccessToast({
-        title: 'Destination atteinte',
-        message: 'Service termine. La course a ete archivee.',
-      }));
+      if (userRoleRef.current === 'driver') {
+        dispatch(removeActiveRide(id));
+      } else {
+        dispatch(setRideToRate(ridePayload));
+        dispatch(clearCurrentRide());
+      }
+
+      dispatch(
+        showSuccessToast({
+          title: 'Destination atteinte',
+          message: 'Service termine. La course a ete archivee.',
+        })
+      );
     };
 
     const handleRideStatusUpdate = (data) => {
       if (!data?.status) return;
       if (['completed', 'arrived', 'in_progress', 'accepted', 'cancelled'].includes(data.status)) return;
-      dispatch(updateRideStatus({ status: data.status }));
+      dispatch(updateRideStatus({ rideId: data?.rideId, status: data.status }));
     };
 
     const handleSearchTimeout = (data) => {
       if (isDuplicateEvent('search_timeout')) return;
       dispatch(clearCurrentRide());
-      dispatch(showErrorToast({
-        title: 'Delai expire',
-        message: data?.message || "Recherche infructueuse dans la zone cible.",
-      }));
+      dispatch(
+        showErrorToast({
+          title: 'Delai expire',
+          message: data?.message || 'Recherche infructueuse dans la zone cible.',
+        })
+      );
     };
 
     const handleDriverLocationUpdate = (data) => {
       if (!data) return;
-      let lat, lng, heading;
+      let lat;
+      let lng;
+      let heading;
 
       if (data.latitude && data.longitude) {
-        lat = data.latitude; lng = data.longitude; heading = data.heading;
+        lat = data.latitude;
+        lng = data.longitude;
+        heading = data.heading;
       } else if (data.location && data.location.coordinates) {
-        lat = data.location.coordinates[1]; lng = data.location.coordinates[0]; heading = data.heading;
+        lat = data.location.coordinates[1];
+        lng = data.location.coordinates[0];
+        heading = data.heading;
       } else if (data.coordinates) {
-        lat = data.coordinates[1]; lng = data.coordinates[0]; heading = data.heading;
+        lat = data.coordinates[1];
+        lng = data.coordinates[0];
+        heading = data.heading;
       }
 
       if (lat && lng) {
@@ -228,14 +281,15 @@ const useRideSocketEvents = () => {
       }
     };
 
-    // CORRECTION SENIOR : Interception du verrouillage serveur pour les abonnements expires
     const handleForceSubscriptionLock = (data) => {
       if (isDuplicateEvent('force_sub_lock')) return;
       dispatch(updateUserInfo({ subscriptionStatus: 'inactive' }));
-      dispatch(showErrorToast({
-        title: 'Abonnement Requis',
-        message: data?.message || 'Votre periode de grace est terminee. Veuillez activer un Pass Yely.',
-      }));
+      dispatch(
+        showErrorToast({
+          title: 'Abonnement Requis',
+          message: data?.message || 'Votre periode de grace est terminee. Veuillez activer un Pass Yely.',
+        })
+      );
     };
 
     socketService.on('new_ride_request', handleNewRideRequest);

@@ -26,6 +26,14 @@ const StartRideButton = () => {
       return;
     }
 
+    if (currentRide.type !== 'DELIVERY') {
+      dispatch(showErrorToast({
+        title: 'Code requis',
+        message: 'Utilisez le bouton « Passager à bord — Saisir le code » pour démarrer la course.'
+      }));
+      return;
+    }
+
     // 1. EXTRACTION MULTI-NIVEAUX DE L'ID (Deep Pluck)
     // Anticipation des normalisations de Redux Toolkit, API et WebSockets
     const targetRideId = currentRide._id || currentRide.id || currentRide.rideId || (currentRide.ride && currentRide.ride._id);

@@ -320,6 +320,27 @@ const RiderRideOverlay = () => {
         variant="rider"
       />
 
+      {currentRide?.type !== 'DELIVERY' && (isOngoing ? currentRide?.completionCode : currentRide?.pickupCode) && (
+        <View style={styles.rideCodeCard}>
+          <View style={styles.rideCodeHeader}>
+            <Ionicons name="key-outline" size={16} color={THEME.COLORS.champagneGold} />
+            <Text style={styles.rideCodeLabel}>
+              {isOngoing ? 'CODE DE FIN DE COURSE' : 'CODE DE MONTÉE PASSAGER'}
+            </Text>
+          </View>
+          <View style={styles.rideCodeRow}>
+            <Text style={styles.rideCodeDigits}>
+              {isOngoing ? currentRide.completionCode : currentRide.pickupCode}
+            </Text>
+            <Text style={styles.rideCodeHelp}>
+              {isOngoing
+                ? 'À communiquer au chauffeur après votre arrivée et le règlement.'
+                : 'À donner au chauffeur à votre rencontre pour démarrer le trajet.'}
+            </Text>
+          </View>
+        </View>
+      )}
+
       <View style={styles.actionsContainer}>
         <View style={styles.priceContainer}>
           <Text style={styles.priceLabel}>Montant Final</Text>
@@ -457,6 +478,45 @@ const styles = StyleSheet.create({
   vehicleMiniModel: { fontSize: 11, color: THEME.COLORS.textSecondary, fontWeight: '600', flexShrink: 1 },
   callButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: THEME.COLORS.success, justifyContent: 'center', alignItems: 'center' },
   topActionsGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rideCodeCard: {
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: THEME.COLORS.champagneGold,
+    paddingHorizontal: THEME.SPACING.md,
+    paddingVertical: 10,
+    marginBottom: THEME.SPACING.sm,
+  },
+  rideCodeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  rideCodeLabel: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: THEME.COLORS.champagneGold,
+    letterSpacing: 0.6,
+  },
+  rideCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rideCodeDigits: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: THEME.COLORS.champagneGold,
+    letterSpacing: 3,
+  },
+  rideCodeHelp: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: THEME.COLORS.textSecondary,
+    fontWeight: '600',
+  },
   actionsContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: THEME.SPACING.sm },
   priceContainer: { flex: 1 },
   priceLabel: { fontSize: 11, color: THEME.COLORS.textSecondary, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 'bold' },
