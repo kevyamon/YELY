@@ -25,7 +25,7 @@ const InfoCard = ({ icon, label, value, valueColor }) => (
 const UserInfoModal = ({ visible, user, onClose }) => {
   if (!user) return null;
 
-  const roleTranslations = { rider: 'Passager', driver: 'Chauffeur', admin: 'Administrateur', superadmin: 'Direction' };
+  const roleTranslations = { rider: 'Passager', driver: 'Chauffeur', courier: 'Livreur', seller: 'Vendeur', admin: 'Administrateur', superadmin: 'Direction' };
   const displayRole = roleTranslations[user.role] || user.role.toUpperCase();
 
   return (

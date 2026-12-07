@@ -13,6 +13,7 @@ const ProfileAvatar = ({ userPhoto, email, role, isUploading, onPickImage }) => 
   const getRoleDisplayName = (userRole) => {
     const roles = {
       driver: 'Chauffeur Partenaire',
+      courier: 'Livreur Moto',
       rider: 'Passager',
       seller: 'Vendeur',
       admin: 'Administrateur',

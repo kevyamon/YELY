@@ -17,6 +17,7 @@ import {
 import { showSuccessToast } from '../../store/slices/uiSlice';
 
 import DriverHome from './DriverHome';
+import CourierHome from './CourierHome';
 import RiderHome from './RiderHome';
 import SellerHome from './SellerHome';
 import SubscriptionScreen from '../subscription/SubscriptionScreen';
@@ -100,7 +101,7 @@ const HomeRouter = ({ navigation, route }) => {
   const isRejected = Boolean(subStatus?.isRejected);
 
   return useMemo(() => {
-    if (role === 'driver' || role === 'seller') {
+    if (role === 'driver' || role === 'courier' || role === 'seller') {
       if (!hasActiveAccess) {
         if (isPending) {
           return <WaitScreen navigation={navigation} route={route} />;
@@ -113,6 +114,9 @@ const HomeRouter = ({ navigation, route }) => {
 
       if (role === 'driver') {
         return <DriverHome navigation={navigation} route={route} />;
+      }
+      if (role === 'courier') {
+        return <CourierHome navigation={navigation} route={route} />;
       }
       return <SellerHome navigation={navigation} route={route} />;
     }

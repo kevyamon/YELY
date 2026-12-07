@@ -25,7 +25,7 @@ const STATUS_CONFIG = {
 const HistoryScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
-  const isDriver = user?.role === 'driver';
+  const isDriver = ['driver', 'courier'].includes(user?.role);
   
   const flatListRef = useRef(null);
   const [showScrollTop, setShowScrollTop] = useState(false);

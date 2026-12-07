@@ -17,6 +17,7 @@ const ProfileForm = ({
   form,
   setForm,
   isDriver,
+  isCourier = false,
   isSeller,
   verificationStatus = 'none',
   rejectionReason = '',
@@ -91,20 +92,28 @@ const ProfileForm = ({
         />
       </GlassCard>
 
-      {isDriver && (
+      {(isDriver || isCourier) && (
         <GlassCard style={styles.card}>
-          <Text style={styles.sectionTitle}>Vérification Chauffeur & Véhicule</Text>
+          <Text style={styles.sectionTitle}>
+            {isCourier ? 'Vérification Livreur (Moto 2 roues)' : 'Vérification Chauffeur & Véhicule'}
+          </Text>
           {renderVerificationBanner()}
 
-          <Text style={styles.label}>Couleur du Véhicule</Text>
-          <GlassInput
-            value={form.vehicleColor}
-            onChangeText={(txt) => setForm((prev) => ({ ...prev, vehicleColor: txt }))}
-            placeholder="Ex : Jaune, Rouge, Noir..."
-            editable={!isLocked}
-          />
+          {isDriver && (
+            <>
+              <Text style={styles.label}>Couleur du Véhicule</Text>
+              <GlassInput
+                value={form.vehicleColor}
+                onChangeText={(txt) => setForm((prev) => ({ ...prev, vehicleColor: txt }))}
+                placeholder="Ex : Jaune, Rouge, Noir..."
+                editable={!isLocked}
+              />
+            </>
+          )}
 
-          <Text style={styles.label}>Numéro de Plaque d'Immatriculation</Text>
+          <Text style={styles.label}>
+            {isCourier ? "Numéro de Plaque d'Immatriculation (Optionnel)" : "Numéro de Plaque d'Immatriculation"}
+          </Text>
           <GlassInput
             value={form.vehiclePlate}
             onChangeText={(txt) => setForm((prev) => ({ ...prev, vehiclePlate: txt }))}
@@ -112,30 +121,34 @@ const ProfileForm = ({
             editable={!isLocked}
           />
 
-          <Text style={styles.label}>Type de Véhicule</Text>
-          <View style={styles.typeSelectorContainer}>
-            <TouchableOpacity
-              style={[styles.typeOption, form.vehicleType === 'tvs' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
-              onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'tvs' }))}
-              disabled={isLocked}
-              activeOpacity={0.8}
-            >
-              <Image source={{ uri: TVS_IMAGE }} style={styles.typeOptionImage} />
-              <Text style={[styles.typeTitle, form.vehicleType === 'tvs' && styles.typeTitleActive]}>TVS</Text>
-              <Text style={styles.typeDesc}>4 places max. Confort supérieur.</Text>
-            </TouchableOpacity>
+          {isDriver && (
+            <>
+              <Text style={styles.label}>Type de Véhicule</Text>
+              <View style={styles.typeSelectorContainer}>
+                <TouchableOpacity
+                  style={[styles.typeOption, form.vehicleType === 'tvs' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
+                  onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'tvs' }))}
+                  disabled={isLocked}
+                  activeOpacity={0.8}
+                >
+                  <Image source={{ uri: TVS_IMAGE }} style={styles.typeOptionImage} />
+                  <Text style={[styles.typeTitle, form.vehicleType === 'tvs' && styles.typeTitleActive]}>TVS</Text>
+                  <Text style={styles.typeDesc}>4 places max. Confort supérieur.</Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.typeOption, form.vehicleType === 'apsonic' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
-              onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'apsonic' }))}
-              disabled={isLocked}
-              activeOpacity={0.8}
-            >
-              <Image source={{ uri: APSONIC_IMAGE }} style={styles.typeOptionImage} />
-              <Text style={[styles.typeTitle, form.vehicleType === 'apsonic' && styles.typeTitleActive]}>Apsonic</Text>
-              <Text style={styles.typeDesc}>6 places max. Transport de groupe.</Text>
-            </TouchableOpacity>
-          </View>
+                <TouchableOpacity
+                  style={[styles.typeOption, form.vehicleType === 'apsonic' && styles.typeOptionActive, isLocked && styles.typeOptionDisabled]}
+                  onPress={() => !isLocked && setForm((prev) => ({ ...prev, vehicleType: 'apsonic' }))}
+                  disabled={isLocked}
+                  activeOpacity={0.8}
+                >
+                  <Image source={{ uri: APSONIC_IMAGE }} style={styles.typeOptionImage} />
+                  <Text style={[styles.typeTitle, form.vehicleType === 'apsonic' && styles.typeTitleActive]}>Apsonic</Text>
+                  <Text style={styles.typeDesc}>6 places max. Transport de groupe.</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
 
           {verificationStatus === 'approved' ? (
             <View style={styles.rgpdInfoContainer}>
@@ -207,9 +220,9 @@ const ProfileForm = ({
               </View>
 
               <TouchableOpacity
-                style={[styles.submitVerifBtn, (!form.idCardFront || !form.idCardBack || !form.vehicleType) && styles.submitVerifBtnDisabled]}
+                style={[styles.submitVerifBtn, (!form.idCardFront || !form.idCardBack || (!isCourier && !form.vehicleType)) && styles.submitVerifBtnDisabled]}
                 onPress={onSubmitVerification}
-                disabled={isSubmittingVerification || !form.idCardFront || !form.idCardBack || !form.vehicleType}
+                disabled={isSubmittingVerification || !form.idCardFront || !form.idCardBack || (!isCourier && !form.vehicleType)}
                 activeOpacity={0.85}
               >
                 {isSubmittingVerification ? (

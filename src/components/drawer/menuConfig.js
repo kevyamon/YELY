@@ -24,6 +24,18 @@ const MENU_ITEMS = {
     { route: 'HelpModal', label: 'Aide & Tutoriels', icon: 'help-circle' },
     { route: 'SettingsModal', label: 'Paramètres', icon: 'settings' },
   ],
+  courier: [
+    { route: 'CourierHome', label: 'Radar Livreur', icon: 'bicycle' },
+    { route: 'DriverDebts', label: 'Mes Reversements', icon: 'wallet' },
+    { route: 'MarketplaceHub', label: 'Achats & Repas', icon: 'bag-handle' },
+    { route: 'Subscription', label: 'Abonnement', icon: 'card' },
+    { route: 'ClientOrders', label: 'Mes commandes', icon: 'receipt' },
+    { route: 'DeliveryGuide', label: 'Guide livraison', icon: 'book' },
+    { route: 'History', label: 'Historique', icon: 'time' },
+    { route: 'Notifications', label: 'Notifications', icon: 'notifications' },
+    { route: 'HelpModal', label: 'Aide & Tutoriels', icon: 'help-circle' },
+    { route: 'SettingsModal', label: 'Paramètres', icon: 'settings' },
+  ],
   seller: [
     { route: 'SellerHome', label: 'Ma Boutique', icon: 'storefront' },
     { route: 'RiderHome', label: 'Commander une course', icon: 'car-sport' },
@@ -63,6 +75,7 @@ export const getRoleLabel = (role) => {
   switch (role) {
     case 'seller': return 'Vendeur';
     case 'driver': return 'Chauffeur';
+    case 'courier': return 'Livreur';
     case 'admin': return 'Administrateur';
     case 'superadmin': return 'Super Admin';
     default: return 'Passager';

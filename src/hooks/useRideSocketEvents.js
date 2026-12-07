@@ -101,7 +101,7 @@ const useRideSocketEvents = () => {
       const uniqueId = data?.rideId || Date.now().toString();
       if (isDuplicateEvent(`cancelled_${uniqueId}`)) return;
 
-      if (userRoleRef.current === 'driver' && data?.rideId) {
+      if (['driver', 'courier'].includes(userRoleRef.current) && data?.rideId) {
         dispatch(removeActiveRide(data.rideId));
       } else {
         dispatch(clearCurrentRide());
@@ -128,7 +128,8 @@ const useRideSocketEvents = () => {
     const handleProposalAccepted = (data) => {
       const id = data?._id || data?.rideId;
       if (isDuplicateEvent(`accepted_${id}`)) return;
-      if (userRoleRef.current === 'driver') {
+      const isDriverSide = ['driver', 'courier'].includes(userRoleRef.current);
+      if (isDriverSide) {
         dispatch(upsertActiveRide({ ...data, status: 'accepted' }));
       } else {
         dispatch(setCurrentRide({ ...data, status: 'accepted' }));
@@ -138,9 +139,9 @@ const useRideSocketEvents = () => {
         showSuccessToast({
           title: 'Course confirmee',
           message:
-            userRoleRef.current === 'driver'
-              ? 'Rejoignez le passager et demandez son code de montée.'
-              : "Chauffeur en route. Préparez le code de montée affiché à l'écran.",
+            isDriverSide
+              ? 'Rejoignez le point de retrait et suivez les instructions.'
+              : "Partenaire en route. Préparez votre code de confirmation affiché à l'écran.",
         })
       );
     };
@@ -187,7 +188,7 @@ const useRideSocketEvents = () => {
           completionCode: data?.completionCode,
         })
       );
-      if (userRoleRef.current !== 'driver' && data?.completionCode) {
+      if (!['driver', 'courier'].includes(userRoleRef.current) && data?.completionCode) {
         dispatch(
           showSuccessToast({
             title: 'Trajet démarré',
@@ -224,7 +225,7 @@ const useRideSocketEvents = () => {
         );
       }
 
-      if (userRoleRef.current === 'driver') {
+      if (['driver', 'courier'].includes(userRoleRef.current)) {
         dispatch(removeActiveRide(id));
       } else {
         dispatch(setRideToRate(ridePayload));

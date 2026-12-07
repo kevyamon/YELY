@@ -174,6 +174,8 @@ const usePushNotifications = () => {
           case 'RIDE_COMPLETED':
             if (currentRole === 'driver') {
               navigate('DriverHome', { rideId }); 
+            } else if (currentRole === 'courier') {
+              navigate('CourierHome', { rideId });
             } else if (currentRole === 'rider') {
               navigate('RiderHome', { rideId });
             }

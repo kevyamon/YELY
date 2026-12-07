@@ -23,7 +23,15 @@ const MenuScreen = () => {
   const insets = useSafeAreaInsets();
   
   const user = useSelector(selectCurrentUser);
-  const role = user?.role || 'rider'; 
+  const role = user?.role || 'rider';
+  const homeRoute =
+    role === 'driver'
+      ? 'DriverHome'
+      : role === 'courier'
+        ? 'CourierHome'
+        : role === 'seller'
+          ? 'SellerHome'
+          : 'RiderHome';
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -32,7 +40,7 @@ const MenuScreen = () => {
       if (navigation.canGoBack()) {
         navigation.goBack();
       } else {
-        navigation.navigate(role === 'driver' ? 'DriverHome' : 'RiderHome');
+        navigation.navigate(homeRoute);
       }
     });
   };
@@ -73,7 +81,7 @@ const MenuScreen = () => {
       >
         <DrawerMenu 
           role={role}
-          activeRoute={role === 'driver' ? 'DriverHome' : 'RiderHome'} 
+          activeRoute={homeRoute} 
           onNavigate={handleNavigate}
           disabled={isLoggingOut}
         />

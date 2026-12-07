@@ -103,7 +103,7 @@ const DeliveryGuideScreen = ({ route }) => {
   const user = useSelector(selectCurrentUser);
   const defaultRole =
     route?.params?.initialRole ||
-    (user?.role === 'driver' ? 'driver' : user?.role === 'seller' ? 'seller' : 'client');
+    (['driver', 'courier'].includes(user?.role) ? 'driver' : user?.role === 'seller' ? 'seller' : 'client');
 
   const [selectedRole, setSelectedRole] = useState(defaultRole);
   const content = GUIDE_CONTENT[selectedRole] || GUIDE_CONTENT.client;

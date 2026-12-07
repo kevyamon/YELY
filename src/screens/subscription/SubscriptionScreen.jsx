@@ -70,7 +70,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
       if (navigation?.canGoBack && navigation.canGoBack()) {
         navigation.goBack();
       } else {
-        const target = userRole === 'seller' ? 'SellerHome' : 'DriverHome';
+        const target = userRole === 'seller' ? 'SellerHome' : userRole === 'courier' ? 'CourierHome' : 'DriverHome';
         if (navigation?.navigate) navigation.navigate(target);
       }
     }, 200);

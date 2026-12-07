@@ -48,6 +48,7 @@ const ProfileScreen = ({ navigation }) => {
   const userRole = currentUser?.role || 'rider';
   const serverRole = profileData?.data?.role || userRole;
   const isDriver = serverRole === 'driver';
+  const isCourier = serverRole === 'courier';
   const isSeller = serverRole === 'seller';
 
   const [updateProfile, { isLoading: isUpdating }] = useUpdateUserProfileMutation();
@@ -69,7 +70,7 @@ const ProfileScreen = ({ navigation }) => {
     phone: initialPhone,
     vehicleColor: currentUser?.vehicle?.color || '',
     vehiclePlate: currentUser?.vehicle?.plate || '',
-    vehicleType: currentUser?.vehicle?.type || 'tvs',
+    vehicleType: currentUser?.vehicle?.type || (userRole === 'courier' ? 'moto' : 'tvs'),
     idCardFront: null,
     idCardBack: null,
   });
@@ -87,7 +88,7 @@ const ProfileScreen = ({ navigation }) => {
         phone: localPhone,
         vehicleColor: p.vehicle?.color || prev.vehicleColor || '',
         vehiclePlate: p.vehicle?.plate || prev.vehiclePlate || '',
-        vehicleType: p.vehicle?.type || prev.vehicleType || 'tvs',
+        vehicleType: p.vehicle?.type || prev.vehicleType || (p.role === 'courier' ? 'moto' : 'tvs'),
       }));
     }
   }, [profileData]);
@@ -162,17 +163,18 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const handleSubmitVerification = async () => {
-    if (!form.vehicleColor?.trim() || !form.vehiclePlate?.trim()) {
+    if (isDriver && (!form.vehicleColor?.trim() || !form.vehiclePlate?.trim())) {
       dispatch(showErrorToast({ title: 'Champs requis', message: 'Veuillez renseigner la couleur et la plaque d\'immatriculation de votre véhicule.' }));
       return;
     }
-    if (!form.idCardFront || !form.idCardBack || !form.vehicleType) {
+    const effectiveType = isCourier ? 'moto' : form.vehicleType;
+    if (!form.idCardFront || !form.idCardBack || !effectiveType) {
       dispatch(showErrorToast({ title: 'Champs requis', message: 'Veuillez sélectionner le recto et le verso de votre pièce d\'identité.' }));
       return;
     }
     const formData = new FormData();
-    formData.append('vehicleType', form.vehicleType);
-    if (form.vehicleColor?.trim()) formData.append('vehicleColor', form.vehicleColor.trim());
+    formData.append('vehicleType', effectiveType);
+    if (!isCourier && form.vehicleColor?.trim()) formData.append('vehicleColor', form.vehicleColor.trim());
     if (form.vehiclePlate?.trim()) formData.append('vehiclePlate', form.vehiclePlate.trim());
 
     const frontFilename = form.idCardFront.split('/').pop() || 'id_front.jpg';
@@ -189,9 +191,9 @@ const ProfileScreen = ({ navigation }) => {
         verificationStatus: 'pending',
         vehicle: {
           ...currentUser?.vehicle,
-          type: form.vehicleType,
-          model: form.vehicleType === 'apsonic' ? 'Apsonic' : 'TVS',
-          color: form.vehicleColor?.trim() || '',
+          type: effectiveType,
+          model: isCourier ? 'Moto 2 roues' : (effectiveType === 'apsonic' ? 'Apsonic' : 'TVS'),
+          color: isCourier ? '' : (form.vehicleColor?.trim() || ''),
           plate: form.vehiclePlate?.trim() || '',
         },
       }));
@@ -206,12 +208,12 @@ const ProfileScreen = ({ navigation }) => {
     try {
       const cleanPhone = `${COUNTRY_CODE}${form.phone.replace(/\s/g, '')}`;
       const payload = { name: form.name, phone: cleanPhone };
-      if (isDriver) {
-        const chosenType = form.vehicleType || currentUser?.vehicle?.type || 'tvs';
+      if (isDriver || isCourier) {
+        const chosenType = isCourier ? 'moto' : (form.vehicleType || currentUser?.vehicle?.type || 'tvs');
         payload.vehicle = {
           type: chosenType,
-          model: chosenType === 'apsonic' ? 'Apsonic' : 'TVS',
-          color: form.vehicleColor?.trim() || '',
+          model: isCourier ? 'Moto 2 roues' : (chosenType === 'apsonic' ? 'Apsonic' : 'TVS'),
+          color: isCourier ? '' : (form.vehicleColor?.trim() || ''),
           plate: form.vehiclePlate?.trim() || '',
         };
       }
@@ -288,6 +290,7 @@ const ProfileScreen = ({ navigation }) => {
                 form={form}
                 setForm={setForm}
                 isDriver={isDriver}
+                isCourier={isCourier}
                 isSeller={isSeller}
                 verificationStatus={profileData?.data?.verificationStatus || currentUser?.verificationStatus || 'none'}
                 rejectionReason={profileData?.data?.rejectionReason || currentUser?.rejectionReason || ''}

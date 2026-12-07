@@ -25,6 +25,7 @@ import THEME from '../theme/theme';
 // IMPORTS STATIQUES (FLUIDITÉ APK)
 import HomeRouter from '../screens/home/HomeRouter';
 import DriverHome from '../screens/home/DriverHome';
+import CourierHome from '../screens/home/CourierHome';
 import RiderHome from '../screens/home/RiderHome';
 import SellerHome from '../screens/home/SellerHome';
 import LandingScreen from '../screens/LandingScreen';
@@ -101,7 +102,7 @@ const AppNavigator = () => {
     let isMounted = true;
     const checkPromoAtStartup = async () => {
       // On ne check que si authentifié, driver ou seller, et qu'on n'a pas encore checké dans cette session
-      if (isAuthenticated && (userRole === 'driver' || userRole === 'seller') && !promoMode?.isActive && !hasCheckedPromo.current) {
+      if (isAuthenticated && ['driver', 'courier', 'seller'].includes(userRole) && !promoMode?.isActive && !hasCheckedPromo.current) {
         hasCheckedPromo.current = true; // On marque immédiatement comme checké
         try {
           const data = await dispatch(fetchPromoConfig()).unwrap().catch(() => null);
@@ -169,7 +170,7 @@ const AppNavigator = () => {
 
   // Memoization des statuts pour stabilite maximale
   const routingStatus = useMemo(() => {
-    const isDriver = userRole === 'driver';
+    const isDriver = userRole === 'driver' || userRole === 'courier';
     const isSeller = userRole === 'seller';
     const isAdmin = userRole === 'admin' || userRole === 'superadmin';
     const hasValidAccess = subStatus?.isActive || promoMode?.isActive;
@@ -241,6 +242,7 @@ const AppNavigator = () => {
             <Stack.Screen name="Home" component={HomeRouter} />
             <Stack.Screen name="RiderHome" component={RiderHome} />
             <Stack.Screen name="DriverHome" component={DriverHome} />
+            <Stack.Screen name="CourierHome" component={CourierHome} />
             <Stack.Screen name="SellerHome" component={SellerHome} />
             <Stack.Screen name="MarketplaceHub" component={MarketplaceTabNavigator} />
             <Stack.Screen name="ProductList" component={ProductList} />

@@ -9,6 +9,7 @@ import THEME from '../../theme/theme';
 
 const IdentityPromptModal = ({
   visible = false,
+  isCourier = false,
   onVerifyPress = () => {},
   onDismiss = () => {},
 }) => {
@@ -34,7 +35,9 @@ const IdentityPromptModal = ({
           <Text style={styles.title}>Complétez votre profil partenaire</Text>
 
           <Text style={styles.description}>
-            Bravo pour vos premières courses ! Pour rassurer encore plus vos passagers et obtenir le badge « Profil vérifié », pensez à soumettre vos pièces et les informations de votre engin.
+            {isCourier
+              ? 'Bravo pour vos premières livraisons ! Pour rassurer encore plus vos clients et obtenir le badge « Profil vérifié », pensez à soumettre votre pièce d’identité.'
+              : 'Bravo pour vos premières courses ! Pour rassurer encore plus vos passagers et obtenir le badge « Profil vérifié », pensez à soumettre vos pièces et les informations de votre engin.'}
           </Text>
 
           <View style={styles.infoBadge}>

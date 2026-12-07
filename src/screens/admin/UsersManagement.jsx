@@ -66,7 +66,7 @@ const UsersManagement = ({ navigation }) => {
   const users = rawUsers.filter(u => u._id !== currentUser?._id);
 
   const translateRole = (role) => {
-    const roles = { rider: 'Passager', driver: 'Chauffeur', admin: 'Administrateur', superadmin: 'Direction' };
+    const roles = { rider: 'Passager', driver: 'Chauffeur', courier: 'Livreur', seller: 'Vendeur', admin: 'Administrateur', superadmin: 'Direction' };
     return roles[role] || role.toUpperCase();
   };
 
@@ -128,7 +128,7 @@ const UsersManagement = ({ navigation }) => {
           <TouchableOpacity style={[styles.actionButton, item.isBanned ? styles.unbanButton : styles.banButton]} onPress={() => handleBanToggle(item)}>
             <Ionicons name={item.isBanned ? "shield-checkmark-outline" : "ban-outline"} size={20} color={THEME.COLORS.pureWhite} />
           </TouchableOpacity>
-          {(item.role === 'driver' || item.role === 'rider' || item.role === 'admin') && (
+          {(item.role === 'driver' || item.role === 'courier' || item.role === 'rider' || item.role === 'admin') && (
             <TouchableOpacity style={[styles.actionButton, styles.roleButton]} onPress={() => handleRoleToggle(item)}>
               <Ionicons name={item.role === 'admin' ? "arrow-down-outline" : "star-outline"} size={20} color={THEME.COLORS.pureWhite} />
             </TouchableOpacity>

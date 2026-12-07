@@ -47,6 +47,7 @@ const PlanSelection = ({
 }) => {
   const isPioneer = configData?.isPioneer || false;
   const isSeller = userRole === 'seller';
+  const isCourier = userRole === 'courier';
   const isDriver = userRole === 'driver';
 
   const remainingMonths = configData?.pioneerMonthsRemaining ?? 4;
@@ -54,6 +55,8 @@ const PlanSelection = ({
     ? `Tarif Spécial Pionnier (${remainingMonths} mois restant${remainingMonths > 1 ? 's' : ''}).`
     : isSeller
     ? 'Vendez en illimité et boostez vos commandes sans commission.'
+    : isCourier
+    ? 'Recevez des livraisons en illimité et gardez 100% de vos gains.'
     : isDriver
     ? 'Recevez des courses en illimité et gardez 100% de vos gains.'
     : 'Profitez de tous vos services Yély en illimité et sans commission.';

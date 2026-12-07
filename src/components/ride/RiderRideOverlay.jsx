@@ -216,10 +216,12 @@ const RiderRideOverlay = () => {
   const hasPlate = !!(vehicleObj?.plate && vehicleObj.plate !== 'NON SPECIFIE' && String(vehicleObj.plate).trim() !== '');
   const rawModel = vehicleObj?.model && vehicleObj.model !== 'Vehicule' ? String(vehicleObj.model).trim() : '';
   const rawType = vehicleObj?.type ? String(vehicleObj.type).toUpperCase() : '';
+  const isMotoCourier = rawType === 'MOTO';
+  const defaultVehicleName = isMotoCourier ? 'Moto 2 roues' : 'Tricycle';
   const modelLabel = rawModel || rawType;
   const colorLabel = vehicleObj?.color ? String(vehicleObj.color).trim() : '';
-  const compactVehicleText = modelLabel && colorLabel ? `${modelLabel} • ${colorLabel}` : colorLabel ? `Tricycle • ${colorLabel}` : modelLabel || 'Tricycle partenaire Yély';
-  const detailVehicleText = modelLabel && colorLabel ? `${modelLabel} (${colorLabel})` : colorLabel ? `Tricycle (${colorLabel})` : modelLabel || 'Tricycle partenaire Yély';
+  const compactVehicleText = modelLabel && colorLabel ? `${modelLabel} • ${colorLabel}` : colorLabel ? `${defaultVehicleName} • ${colorLabel}` : modelLabel || `${defaultVehicleName} partenaire Yély`;
+  const detailVehicleText = modelLabel && colorLabel ? `${modelLabel} (${colorLabel})` : colorLabel ? `${defaultVehicleName} (${colorLabel})` : modelLabel || `${defaultVehicleName} partenaire Yély`;
   const hasModel = !!modelLabel;
 
   return (

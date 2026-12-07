@@ -172,7 +172,7 @@ const useDriverLifecycle = ({
             title: 'Hors zone / Hors service',
             message: !isDriverInZone
               ? 'Vous êtes sorti de la zone de service (Maféré).'
-              : 'Votre accès chauffeur a été désactivé.',
+              : 'Votre accès partenaire a été désactivé.',
           })
         );
       } catch (err) {

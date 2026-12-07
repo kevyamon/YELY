@@ -31,14 +31,14 @@ const RegisterPage = ({ navigation, route }) => {
   const [countryCode, setCountryCode] = useState('CI');
   const [callingCode, setCallingCode] = useState('225');
   const [passwordScore, setPasswordScore] = useState(0);
-  const [showDriverRestrictionModal, setShowDriverRestrictionModal] = useState(false);
+  const [restrictedRoleModal, setRestrictedRoleModal] = useState(null);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
   const [formData, setFormData] = useState({ name: '', shopName: '', email: '', password: '', phone: '' });
 
   const handleRoleSelection = (selectedRole) => {
-    if (selectedRole === 'driver' && Platform.OS !== 'android') {
-      setShowDriverRestrictionModal(true);
+    if (['driver', 'courier'].includes(selectedRole) && Platform.OS !== 'android') {
+      setRestrictedRoleModal(selectedRole);
       return;
     }
     setRole(selectedRole);
@@ -98,19 +98,24 @@ const RegisterPage = ({ navigation, route }) => {
       }
     >
       <View style={styles.roleContainer}>
-        {['rider', 'driver', 'seller'].map((r) => (
+        {[
+          { id: 'rider', label: 'Passager', icon: 'person' },
+          { id: 'driver', label: 'Chauffeur', icon: 'car' },
+          { id: 'courier', label: 'Livreur', icon: 'bicycle' },
+          { id: 'seller', label: 'Vendeur', icon: 'storefront' },
+        ].map((item) => (
           <TouchableOpacity 
-            key={r}
-            style={[styles.roleBtn, role === r && styles.roleBtnActive]} 
-            onPress={() => handleRoleSelection(r)}
+            key={item.id}
+            style={[styles.roleBtn, role === item.id && styles.roleBtnActive]} 
+            onPress={() => handleRoleSelection(item.id)}
           >
             <Ionicons 
-              name={r === 'rider' ? 'person' : r === 'driver' ? 'car' : 'storefront'} 
+              name={item.icon} 
               size={16} 
-              color={role === r ? THEME.COLORS.textInverse : THEME.COLORS.primary} 
+              color={role === item.id ? THEME.COLORS.textInverse : THEME.COLORS.primary} 
             />
-            <Text style={[styles.roleText, role === r && styles.roleTextActive]} numberOfLines={1}>
-              {r === 'rider' ? 'Passager' : r === 'driver' ? 'Chauffeur' : 'Vendeur'}
+            <Text style={[styles.roleText, role === item.id && styles.roleTextActive]} numberOfLines={1}>
+              {item.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -180,17 +185,17 @@ const RegisterPage = ({ navigation, route }) => {
       />
 
       <GlassModal 
-        visible={showDriverRestrictionModal} 
-        onClose={() => setShowDriverRestrictionModal(false)} 
+        visible={Boolean(restrictedRoleModal)} 
+        onClose={() => setRestrictedRoleModal(null)} 
         title="Appareil non compatible" 
         icon="phone-portrait-outline"
       >
         <Text style={styles.modalText}>
-          L'application Chauffeur n'est disponible que sur <Text style={styles.boldPrimary}>Android</Text>.
+          L'application {restrictedRoleModal === 'courier' ? 'Livreur' : 'Chauffeur'} n'est disponible que sur <Text style={styles.boldPrimary}>Android</Text>.
         </Text>
         <GoldButton 
           title="J'ai compris" 
-          onPress={() => setShowDriverRestrictionModal(false)} 
+          onPress={() => setRestrictedRoleModal(null)} 
           style={styles.modalBtn}
         />
       </GlassModal>
@@ -207,13 +212,14 @@ const RegisterPage = ({ navigation, route }) => {
 
 const styles = StyleSheet.create({
   roleContainer: { 
-    flexDirection: 'row', 
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between', 
     marginBottom: THEME.SPACING.lg, 
     gap: THEME.SPACING.xs 
   },
   roleBtn: { 
-    flex: 1, 
+    width: '48%',
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'center', 
@@ -223,7 +229,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.03)', 
     borderWidth: 1, 
     borderColor: 'rgba(255, 255, 255, 0.08)', 
-    gap: 4 
+    gap: 6 
   },
   roleBtnActive: { 
     backgroundColor: THEME.COLORS.primary, 

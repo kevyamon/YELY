@@ -186,7 +186,9 @@ const SubscriptionManagement = ({ navigation }) => {
             <Text style={styles.userPhone}>{item.phone}</Text>
             <View style={styles.badgeRow}>
               <View style={styles.roleBadge}>
-                <Text style={styles.roleText}>{item.role === 'driver' ? 'CHAUFFEUR' : 'VENDEUR'}</Text>
+                <Text style={styles.roleText}>
+                  {item.role === 'driver' ? 'CHAUFFEUR' : item.role === 'courier' ? 'LIVREUR' : 'VENDEUR'}
+                </Text>
               </View>
               <View style={[styles.statusBadge, { backgroundColor: badge.bg, marginLeft: 8 }]}>
                 <Text style={[styles.statusText, { color: badge.color }]}>{badge.label}</Text>
@@ -241,7 +243,7 @@ const SubscriptionManagement = ({ navigation }) => {
 
       <View style={styles.filterSection}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {[{ id: 'all', label: 'Tous' }, { id: 'driver', label: 'Chauffeurs' }, { id: 'seller', label: 'Vendeurs' }].map((tab) => (
+          {[{ id: 'all', label: 'Tous' }, { id: 'driver', label: 'Chauffeurs' }, { id: 'courier', label: 'Livreurs' }, { id: 'seller', label: 'Vendeurs' }].map((tab) => (
             <TouchableOpacity key={tab.id} style={[styles.filterTab, selectedRole === tab.id && styles.filterTabActive]} onPress={() => setSelectedRole(tab.id)}>
               <Text style={[styles.filterTabText, selectedRole === tab.id && styles.filterTabTextActive]}>{tab.label}</Text>
             </TouchableOpacity>
