@@ -23,6 +23,7 @@ import SmartFooter from '../../components/ui/SmartFooter';
 import { VerificationBanner, SubscriptionBanner, LedgerBanner } from '../../components/driver/DriverBanners';
 import IdentityPromptModal from '../../components/driver/IdentityPromptModal';
 import VehicleTypeModal from '../../components/driver/VehicleTypeModal';
+import RoleOnboardingTour from '../../components/onboarding/RoleOnboardingTour';
 
 import useDriverLifecycle from '../../hooks/useDriverLifecycle';
 import useDriverMapFeatures from '../../hooks/useDriverMapFeatures';
@@ -259,6 +260,11 @@ const DriverHome = ({ navigation, route }) => {
       <VehicleTypeModal
         visible={isFocused && !isRideActive && needsVehicleType}
         user={user}
+      />
+      <RoleOnboardingTour
+        userId={user?._id || user?.id}
+        role="driver"
+        blockedByModal={!isFocused || isRideActive || needsVehicleType || isDisclosureVisible || isIdentityPromptVisible}
       />
     </View>
   );

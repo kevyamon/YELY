@@ -8,13 +8,21 @@ import CountryPicker from 'react-native-country-picker-modal';
 import THEME from '../../theme/theme';
 import GlassInput from '../ui/GlassInput';
 
+const formatPhonePairs = (raw, callingCode) => {
+  const maxDigits = callingCode === '225' ? 10 : 15;
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, maxDigits);
+  const groups = digits.match(/.{1,2}/g);
+  return groups ? groups.join(' ') : '';
+};
+
 const PhoneInputGroup = ({ 
   phone, 
   setPhone, 
   countryCode, 
   setCountryCode, 
   callingCode, 
-  setCallingCode 
+  setCallingCode,
+  isValid = false,
 }) => {
   return (
     <View style={styles.phoneRow}>
@@ -34,10 +42,11 @@ const PhoneInputGroup = ({
       <View style={{ flex: 1 }}>
         <GlassInput
           icon="call-outline"
-          placeholder="Téléphone"
+          placeholder={callingCode === '225' ? '07 00 00 00 00' : 'Téléphone'}
           keyboardType="phone-pad"
           value={phone}
-          onChangeText={(text) => setPhone(text.replace(/[^0-9]/g, ''))}
+          isValid={isValid}
+          onChangeText={(text) => setPhone(formatPhonePairs(text, callingCode))}
         />
       </View>
     </View>

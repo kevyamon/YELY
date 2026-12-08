@@ -15,7 +15,7 @@ const SellerOrderTrustBox = ({ item }) => {
   const showPickupCode =
     Boolean(item.pickupCode) &&
     !item.pickupVerifiedAt &&
-    ['confirmed', 'searching', 'searching_delivery_retry'].includes(item.status);
+    !['delivered', 'cancelled', 'cancelled_no_driver', 'rejected'].includes(item.status);
 
   const isPickedUpInTransit = item.status === 'picked_up';
   const isDeliveredPendingSettlement =

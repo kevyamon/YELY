@@ -36,7 +36,9 @@ const OrderTracking = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const { orderId } = route.params;
   const [showCancelModal, setShowCancelModal] = React.useState(false);
-  const { data: orderData, isLoading, refetch } = useGetOrderQuery(orderId);
+  const { data: orderData, isLoading, refetch } = useGetOrderQuery(orderId, {
+    refetchOnMountOrArgChange: true,
+  });
   const [cancelOrder, { isLoading: isCancelling }] = useCancelOrderMutation();
   const order = orderData?.data;
 
@@ -57,15 +59,16 @@ const OrderTracking = ({ route, navigation }) => {
     return () => backHandler.remove();
   }, [navigation]);
 
-  // TEMPS RÉEL: Ecouter les mises à jour de statut
+  // TEMPS RÉEL: Ecouter les mises à jour de statut sans casser les autres écouteurs
   useEffect(() => {
-    socketService.on('order_updated', (updatedOrder) => {
-      if (updatedOrder._id === orderId) {
+    const handleOrderUpdated = (updatedOrder) => {
+      if (updatedOrder?._id === orderId) {
         refetch();
       }
-    });
-    return () => socketService.off('order_updated');
-  }, [orderId]);
+    };
+    socketService.on('order_updated', handleOrderUpdated);
+    return () => socketService.off('order_updated', handleOrderUpdated);
+  }, [orderId, refetch]);
 
   const handleCancel = async () => {
     try {

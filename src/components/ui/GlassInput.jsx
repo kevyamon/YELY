@@ -33,6 +33,7 @@ const GlassInput = ({
   editable = true,
   multiline = false,
   maxLength,
+  isValid = false,
   style,
   inputStyle,
   onFocus: onFocusProp,
@@ -104,6 +105,12 @@ const GlassInput = ({
           ]}
         />
 
+        {isValid && !error && !secureTextEntry && (
+          <View style={styles.validBadge}>
+            <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+          </View>
+        )}
+
         {secureTextEntry && (
           <TouchableOpacity
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
@@ -174,6 +181,10 @@ const styles = StyleSheet.create({
   eyeButton: {
     paddingHorizontal: SPACING.md,
     height: '100%',
+    justifyContent: 'center',
+  },
+  validBadge: {
+    paddingRight: SPACING.md,
     justifyContent: 'center',
   },
   errorBorder: {

@@ -9,6 +9,7 @@ import { useSelector } from 'react-redux';
 
 import MapCard from '../../components/map/MapCard.web';
 import PoiDetailsModal from '../../components/map/PoiDetailsModal';
+import RoleOnboardingTour from '../../components/onboarding/RoleOnboardingTour';
 import RatingModal from '../../components/ride/RatingModal';
 import RiderRideOverlay from '../../components/ride/RiderRideOverlay';
 import RiderWaitModal from '../../components/ride/RiderWaitModal';
@@ -205,6 +206,11 @@ const RiderHome = ({ navigation }) => {
       <RatingModal />
       <PwaIOSWarningModal isDriver={false} />
       <GpsPermissionModal isPermissionDenied={isPermissionDenied} onRetry={retryGeolocation} />
+      <RoleOnboardingTour
+        userId={user?._id || user?.id}
+        role={user?.role || 'rider'}
+        blockedByModal={isRideActive || isSearchModalVisible || Boolean(selectedPoi) || showOutOfZoneTaxiModal || isPermissionDenied}
+      />
     </View>
   );
 };

@@ -26,6 +26,7 @@ import { useIsFocused } from '@react-navigation/native';
 
 import SmartHeader from '../../components/ui/SmartHeader';
 import GoldButton from '../../components/ui/GoldButton';
+import RoleOnboardingTour from '../../components/onboarding/RoleOnboardingTour';
 
 import { selectCurrentUser, logout, selectSubscriptionStatus, selectPromoMode, selectIsSubscriptionModalDismissed, updateUserInfo } from '../../store/slices/authSlice';
 import ShopLocationModal from '../../components/ui/ShopLocationModal';
@@ -648,6 +649,11 @@ const SellerHome = ({ navigation, route }) => {
             visible={isScheduleModalVisible}
             user={user}
             onClose={() => setIsScheduleModalVisible(false)}
+          />
+          <RoleOnboardingTour
+            userId={user._id || user.id}
+            role="seller"
+            blockedByModal={!isFocused || isBlocked || isLocationModalVisible || isScheduleModalVisible || isShareModalVisible}
           />
         </>
       )}

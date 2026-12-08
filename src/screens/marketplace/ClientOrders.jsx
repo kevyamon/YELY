@@ -43,7 +43,9 @@ const ClientOrders = ({ navigation }) => {
   const dispatch = useDispatch();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
-  const { data: ordersData, isLoading, refetch, isFetching } = useGetMyOrdersQuery();
+  const { data: ordersData, isLoading, refetch, isFetching } = useGetMyOrdersQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const orders = ordersData?.data || [];
 
   const listRef = useRef(null);

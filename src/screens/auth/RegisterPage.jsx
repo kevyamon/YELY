@@ -2,9 +2,8 @@
 // ECRAN D'INSCRIPTION - Standard Multi-Roles & Securite Renforcee
 // STANDARD: Industriel / Bank Grade (Modularise < 325 lignes, Sans Emojis)
 
-import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useDispatch } from 'react-redux';
 
@@ -12,7 +11,10 @@ import AuthActionLinks from '../../components/auth/AuthActionLinks';
 import AuthFormWrapper from '../../components/auth/AuthFormWrapper';
 import PasswordStrengthInput from '../../components/auth/PasswordStrengthInput';
 import PhoneInputGroup from '../../components/auth/PhoneInputGroup';
+import RegistrationProgressBar from '../../components/auth/RegistrationProgressBar';
+import RoleSelectorGrid from '../../components/auth/RoleSelectorGrid';
 import TermsModal from '../../components/auth/TermsModal';
+import { markOnboardingTourPending } from '../../components/onboarding/RoleOnboardingTour';
 import GlassInput from '../../components/ui/GlassInput';
 import GlassModal from '../../components/ui/GlassModal';
 import GoldButton from '../../components/ui/GoldButton';
@@ -31,10 +33,26 @@ const RegisterPage = ({ navigation, route }) => {
   const [countryCode, setCountryCode] = useState('CI');
   const [callingCode, setCallingCode] = useState('225');
   const [passwordScore, setPasswordScore] = useState(0);
+  const [showRoleHintBubble, setShowRoleHintBubble] = useState(true);
   const [restrictedRoleModal, setRestrictedRoleModal] = useState(null);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
   const [formData, setFormData] = useState({ name: '', shopName: '', email: '', password: '', phone: '' });
+
+  const phoneDigits = formData.phone.replace(/\D/g, '');
+  const isNameValid = Boolean(formData.name.trim().length >= 2 && VALIDATORS.name(formData.name));
+  const isShopValid = role !== 'seller' || formData.shopName.trim().length >= 2;
+  const isPhoneValid = callingCode === '225'
+    ? phoneDigits.length === 10
+    : phoneDigits.length >= 8 && VALIDATORS.phone(phoneDigits);
+  const isEmailValid = Boolean(formData.email.trim() && VALIDATORS.email(formData.email.trim()));
+  const areCoordsComplete = isNameValid && isShopValid && isPhoneValid && isEmailValid;
+  const hasPasswordInput = passwordScore >= 1 || formData.password.length >= 8;
+  const progressStep = areCoordsComplete && hasPasswordInput
+    ? 3
+    : (isNameValid || phoneDigits.length > 0 || formData.email.trim().length > 0)
+    ? 2
+    : 1;
 
   const handleRoleSelection = (selectedRole) => {
     if (['driver', 'courier'].includes(selectedRole) && Platform.OS !== 'android') {
@@ -71,10 +89,12 @@ const RegisterPage = ({ navigation, route }) => {
 
   const executeRegistration = async () => {
     try {
-      let finalPhone = formData.phone.replace(/\s/g, '').trim();
+      const cleanPhone = formData.phone.replace(/\s/g, '').trim();
+      let finalPhone = cleanPhone;
       if (!finalPhone.startsWith('+')) finalPhone = `+${callingCode}${finalPhone}`;
-      const res = await register({ ...formData, phone: finalPhone, role }).unwrap();
+      const res = await register({ ...formData, email: formData.email.trim(), phone: finalPhone, role }).unwrap();
       const { user, accessToken, refreshToken } = res.data;
+      await markOnboardingTourPending(user?._id || user?.id);
       dispatch(setCredentials({ user, accessToken, refreshToken }));
       setShowTermsModal(false);
       dispatch(showSuccessToast({ title: "Bienvenue sur Yély", message: "Votre compte a été créé avec succès." }));
@@ -97,29 +117,14 @@ const RegisterPage = ({ navigation, route }) => {
         />
       }
     >
-      <View style={styles.roleContainer}>
-        {[
-          { id: 'rider', label: 'Passager', icon: 'person' },
-          { id: 'driver', label: 'Chauffeur', icon: 'car' },
-          { id: 'courier', label: 'Livreur', icon: 'bicycle' },
-          { id: 'seller', label: 'Vendeur', icon: 'storefront' },
-        ].map((item) => (
-          <TouchableOpacity 
-            key={item.id}
-            style={[styles.roleBtn, role === item.id && styles.roleBtnActive]} 
-            onPress={() => handleRoleSelection(item.id)}
-          >
-            <Ionicons 
-              name={item.icon} 
-              size={16} 
-              color={role === item.id ? THEME.COLORS.textInverse : THEME.COLORS.primary} 
-            />
-            <Text style={[styles.roleText, role === item.id && styles.roleTextActive]} numberOfLines={1}>
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <RegistrationProgressBar currentStep={progressStep} />
+
+      <RoleSelectorGrid
+        selectedRole={role}
+        onSelectRole={handleRoleSelection}
+        showHintBubble={showRoleHintBubble}
+        onDismissHint={() => setShowRoleHintBubble(false)}
+      />
 
       <View style={styles.formContainer}>
         <View style={styles.inputGroup}>
@@ -127,7 +132,8 @@ const RegisterPage = ({ navigation, route }) => {
           <GlassInput 
             icon="person-outline" 
             placeholder="Votre nom complet" 
-            value={formData.name} 
+            value={formData.name}
+            isValid={isNameValid}
             onChangeText={(t) => setFormData({ ...formData, name: t })} 
           />
         </View>
@@ -138,7 +144,8 @@ const RegisterPage = ({ navigation, route }) => {
             <GlassInput 
               icon="storefront-outline" 
               placeholder="Ex: Boutique Élégance, Chez Koffi..." 
-              value={formData.shopName} 
+              value={formData.shopName}
+              isValid={formData.shopName.trim().length >= 2}
               onChangeText={(t) => setFormData({ ...formData, shopName: t })} 
             />
           </View>
@@ -152,7 +159,8 @@ const RegisterPage = ({ navigation, route }) => {
             countryCode={countryCode} 
             setCountryCode={setCountryCode} 
             callingCode={callingCode} 
-            setCallingCode={setCallingCode} 
+            setCallingCode={setCallingCode}
+            isValid={isPhoneValid}
           />
         </View>
 
@@ -163,7 +171,8 @@ const RegisterPage = ({ navigation, route }) => {
             placeholder="Votre adresse e-mail" 
             keyboardType="email-address" 
             autoCapitalize="none" 
-            value={formData.email} 
+            value={formData.email}
+            isValid={isEmailValid}
             onChangeText={(t) => setFormData({ ...formData, email: t })} 
           />
         </View>
@@ -211,39 +220,6 @@ const RegisterPage = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  roleContainer: { 
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between', 
-    marginBottom: THEME.SPACING.lg, 
-    gap: THEME.SPACING.xs 
-  },
-  roleBtn: { 
-    width: '48%',
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    paddingVertical: THEME.SPACING.sm, 
-    paddingHorizontal: THEME.SPACING.xs, 
-    borderRadius: THEME.BORDERS.radius.pill, 
-    backgroundColor: 'rgba(255, 255, 255, 0.03)', 
-    borderWidth: 1, 
-    borderColor: 'rgba(255, 255, 255, 0.08)', 
-    gap: 6 
-  },
-  roleBtnActive: { 
-    backgroundColor: THEME.COLORS.primary, 
-    borderColor: THEME.COLORS.primary 
-  },
-  roleText: { 
-    color: THEME.COLORS.textSecondary, 
-    fontWeight: THEME.FONTS.weights.medium, 
-    fontSize: THEME.FONTS.sizes.caption 
-  },
-  roleTextActive: { 
-    color: THEME.COLORS.textInverse, 
-    fontWeight: THEME.FONTS.weights.bold 
-  },
   formContainer: { 
     gap: THEME.SPACING.md, 
     marginBottom: THEME.SPACING.lg 

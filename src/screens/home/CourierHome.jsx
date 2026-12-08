@@ -13,6 +13,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import GpsTeleporter from '../../components/debug/GpsTeleporter';
 import { LedgerBanner, SubscriptionBanner, VerificationBanner } from '../../components/driver/DriverBanners';
 import IdentityPromptModal from '../../components/driver/IdentityPromptModal';
+import RoleOnboardingTour from '../../components/onboarding/RoleOnboardingTour';
 import MapCard from '../../components/map/MapCard';
 import PoiDetailsModal from '../../components/map/PoiDetailsModal';
 import DeliveryCodeModal from '../../components/ride/DeliveryCodeModal';
@@ -296,6 +297,11 @@ const CourierHome = ({ navigation, route }) => {
           navigation.navigate('Profile');
         }}
         onDismiss={() => setIsIdentityPromptDismissed(true)}
+      />
+      <RoleOnboardingTour
+        userId={user?._id || user?.id}
+        role="courier"
+        blockedByModal={!isFocused || isRideActive || isDisclosureVisible || isIdentityPromptVisible}
       />
     </View>
   );

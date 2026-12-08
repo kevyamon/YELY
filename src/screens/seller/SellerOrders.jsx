@@ -51,7 +51,9 @@ const SellerOrders = ({ navigation }) => {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const { data: ordersData, isLoading, refetch, isFetching, error } = useGetSellerOrdersQuery();
+  const { data: ordersData, isLoading, refetch, isFetching, error } = useGetSellerOrdersQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const [updateStatus, { isLoading: isUpdating }] = useUpdateOrderStatusMutation();
   const orders = ordersData?.data || [];
 
